@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Лабораторная работа · ОГЭ физика</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="assets/js/theme.js"></script>
+  <script src='assets/js/sim-kit2-3d.js'></script>
+  <script src='assets/js/self-kit2.js'></script>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true">Φ</span>
+      <span class="brand-text">Физика · ОГЭ<small>лабораторный практикум</small></span>
+    </a>
+    <nav class="site-nav">
+      <a href="index.html#labs">Работы</a>
+      <a href="index.html#kits">Комплекты</a>
+      <a href="index.html#about">О проекте</a>
+    </nav>
+  </header>
+
+  <main class="lab-page">
+    <nav class="breadcrumb" aria-label="Навигация">
+      <a href="index.html">Каталог</a>
+      <span aria-hidden="true">/</span>
+      <span id="crumb-kit">Комплект</span>
+    </nav>
+
+    <article id="lab" hidden>
+      <header class="lab-head">
+        <div class="lab-kicker" id="lab-kicker"></div>
+        <h1 id="lab-title"></h1>
+        <p class="lab-goal" id="lab-goal"></p>
+      </header>
+
+      <div class="formula-big" id="lab-formula" aria-label="Расчётная формула"></div>
+
+      <section class="sim-stage" id="sim-stage" hidden aria-label="Интерактивная 3D-модель установки"></section>
+
+      <section class="panel self-work" id="self-work" hidden aria-label="Самостоятельная работа"></section>
+
+      <div class="lab-grid">
+        <div class="lab-main">
+          <section class="panel">
+            <h2>Оборудование</h2>
+            <ul class="equip" id="lab-equipment"></ul>
+          </section>
+
+          <section class="panel">
+            <h2>Порядок выполнения</h2>
+            <ol class="steps-list" id="lab-steps"></ol>
+          </section>
+
+          <section class="panel">
+            <h2>Что должно быть в ответе</h2>
+            <p class="answer-box" id="lab-answer"></p>
+            <p class="exam-note">
+              В КИМ ОГЭ показания приборов записывают с учётом абсолютной погрешности:
+              например, <span class="mono">I = (1,6 ± 0,1) А</span>. Ошибка хотя бы в одном
+              прямом измерении при косвенном измерении даёт 0 баллов за задание.
+            </p>
+          </section>
+        </div>
+
+        <aside class="lab-side">
+          <section class="panel facts">
+            <h2>Паспорт работы</h2>
+            <div class="fact"><span>Комплект</span><b id="fact-kit"></b></div>
+            <div class="fact"><span>Тип задания</span><b id="fact-type"></b></div>
+            <div class="fact"><span>Что измеряем</span><b id="fact-measured"></b></div>
+            <div class="fact"><span>Сложность</span><b id="fact-level"></b></div>
+            <div class="fact"><span>Баллы</span><b>3 первичных</b></div>
+          </section>
+
+          <section class="sim-slot" id="sim-slot">
+            <span class="sim-label">Интерактивная модель</span>
+            <b>Установка в разработке</b>
+            <p>Здесь появится сцена с приборами: их можно будет перетаскивать, снимать показания
+              и записывать измерения в таблицу с погрешностями.</p>
+          </section>
+
+          <a class="back-link" href="index.html#labs">← Вернуться к каталогу</a>
+        </aside>
+      </div>
+
+      <nav class="prevnext" id="prevnext" aria-label="Соседние работы"></nav>
+    </article>
+
+    <section class="not-found" id="not-found" hidden>
+      <h1>Работа не найдена</h1>
+      <p>Вернитесь в каталог и выберите лабораторную работу из списка.</p>
+      <a class="back-link" href="index.html#labs">← К каталогу</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Учебный проект по физике · 2026</span>
+    <span class="footer-sep">·</span>
+    <span>По материалам ФИПИ и перечню комплектов «ГИА-лаборатория»</span>
+  </footer>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/sim-kit1-3d.js"></script>
+  <script src="assets/js/self-kit1.js"></script>
+  <script src="assets/js/lab.js"></script>
+</body>
+</html>

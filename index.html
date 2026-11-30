@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Лаборатории ОГЭ · Физика</title>
+  <meta name="description" content="Все 33 лабораторные работы ОГЭ по физике на 7 стандартных комплектах оборудования: разбор, формулы, измерения и интерактивные модели.">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="assets/js/theme.js"></script>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true">Φ</span>
+      <span class="brand-text">Физика · ОГЭ<small>лабораторный практикум</small></span>
+    </a>
+    <nav class="site-nav">
+      <a href="#labs">Работы</a>
+      <a href="#kits">Комплекты</a>
+      <a href="#about">О проекте</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow"><span class="eyebrow-dot"></span>Экспериментальное задание №17 · 3 первичных балла</p>
+      <h1>Лабораторный практикум<br><em>к ОГЭ по физике</em></h1>
+      <p class="lede">
+        Семь стандартных комплектов оборудования, 33 работы с пошаговым разбором,
+        формулами и расчётом погрешностей — и интерактивные модели, в которых
+        можно провести опыт до того, как возьмёшь настоящие приборы.
+      </p>
+
+      <div class="hero-stats">
+        <div class="stat"><b>7</b><span>комплектов</span></div>
+        <div class="stat"><b>33</b><span>работы</span></div>
+        <div class="stat"><b>17</b><span>задание КИМ</span></div>
+        <div class="stat"><b>3</b><span>балла за опыт</span></div>
+      </div>
+
+      <div class="ruler" aria-hidden="true"></div>
+    </section>
+
+    <section class="controls" id="labs">
+      <div class="controls-row">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+          <input id="search" type="search" placeholder="Найти работу: плотность, линза, закон Ома…" autocomplete="off">
+        </label>
+        <div class="segmented" id="type-filter" role="group" aria-label="Тип задания">
+          <button type="button" data-type="all" class="is-active">Все</button>
+          <button type="button" data-type="measure">Измерения</button>
+          <button type="button" data-type="study">Исследования</button>
+        </div>
+      </div>
+      <div class="chips" id="kit-filter" role="group" aria-label="Комплект оборудования"></div>
+      <p class="result-count" id="result-count"></p>
+    </section>
+
+    <div id="lab-list" class="lab-list"></div>
+
+    <section id="kits" class="kits-section">
+      <h2 class="section-title">Комплекты оборудования</h2>
+      <p class="section-sub">В КИМ ОГЭ используются комплекты №1–4 и №6; №5 и №7 входят в набор «ГИА-лаборатория».</p>
+      <div class="kit-grid" id="kit-grid"></div>
+    </section>
+
+    <section id="about" class="about">
+      <div class="about-card">
+        <h2>О проекте</h2>
+        <p>
+          Сайт-тренажёр для подготовки к экспериментальной части ОГЭ по физике.
+          Каждая работа разобрана по одной схеме: цель, формула, оборудование,
+          порядок действий и то, что должно оказаться в бланке ответа.
+        </p>
+        <p>
+          В основе — перечень лабораторных работ на стандартных комплектах
+          «ГИА-лаборатория» и требования ФИПИ: показания приборов записываются
+          с учётом абсолютной погрешности, ответ включает рисунок установки,
+          формулу и расчёт.
+        </p>
+        <div class="about-links">
+          <a href="docs/passport-project.md">Паспорт проекта</a>
+          <a href="docs/passport-ai.md">Паспорт использования ИИ</a>
+        </div>
+      </div>
+      <div class="about-note">
+        <span class="note-label">Формат 2026/2027</span>
+        <p>Структура КИМ не менялась: 22 задания, 180 минут, 39 первичных баллов. Задание 17 выполняется на реальном оборудовании.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Учебный проект по физике · 2026</span>
+    <span class="footer-sep">·</span>
+    <span>По материалам ФИПИ и перечню комплектов «ГИА-лаборатория»</span>
+  </footer>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
