@@ -142,4 +142,14 @@
       slot.hidden = true;
     }
   }
+
+  /* Кинематика, маятник и самостоятельная работа комплекта 5. */
+  if (lab.kit === 5 && window.SimKit5) {
+    var stage5 = document.getElementById('sim-stage');
+    if (stage5) {
+      var sim5 = window.SimKit5.mount(stage5, lab);
+      if (window.SelfKit5) window.SelfKit5.mount(sim5, lab);
+      slot.hidden = true;
+    }
+  }
 })();
