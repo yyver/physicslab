@@ -152,4 +152,14 @@
       slot.hidden = true;
     }
   }
+
+  /* Калориметр, теплообмен и самостоятельная работа комплекта 7. */
+  if (lab.kit === 7 && window.SimKit7) {
+    var stage7 = document.getElementById('sim-stage');
+    if (stage7) {
+      var sim7 = window.SimKit7.mount(stage7, lab);
+      if (window.SelfKit7) window.SelfKit7.mount(sim7, lab);
+      slot.hidden = true;
+    }
+  }
 })();

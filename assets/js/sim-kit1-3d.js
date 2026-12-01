@@ -61,9 +61,13 @@
     instBg: 'rgba(26,32,41,.7)', instWater: 'rgba(70,120,210,.5)', instEdge: 'rgba(190,205,230,.8)', dynBg: 'rgba(26,32,41,.85)'
   };
   var P = PAL_LIGHT;
-  function setPal() { P = document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT; }
+  function setPal() {
+    P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
+      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+  }
   setPal();
   document.addEventListener('themechange', setPal);
+  document.addEventListener('viewmodechange', setPal);
 
   function mount(stage, lab) {
     stage.hidden = false;
@@ -340,6 +344,7 @@
 
     function draw() {
       var o = S.out, a = o.a, mat = MATERIALS[S.material];
+      var schem = window.isSchematic && window.isSchematic();
       drawBackground();
       var tv = boxVerts(0, 0, 0, TANK.w, TANK.h, TANK.d);
       var wv = boxVerts(0, 0, 0, TANK.w - 0.004, o.level, TANK.d - 0.004);
@@ -352,8 +357,8 @@
       var bv = boxVerts(body.x, body.y, body.z, a, a, a);
       fillFaces(bv, function (f, i, pts, front) {
         if (!front) return;
-        pathPoly(pts); ctx2d.fillStyle = shade(mat.color, f.k); ctx2d.fill();
-        ctx2d.strokeStyle = P.bodyEdge; ctx2d.lineWidth = 1; ctx2d.stroke();
+        pathPoly(pts); ctx2d.fillStyle = schem ? '#ffffff' : shade(mat.color, f.k); ctx2d.fill();
+        ctx2d.strokeStyle = schem ? '#111111' : P.bodyEdge; ctx2d.lineWidth = schem ? 1.8 : 1; ctx2d.stroke();
       });
 
       fillFaces(wv, function (f, i, pts, front) {

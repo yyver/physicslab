@@ -25,9 +25,13 @@
     tagBg: 'rgba(26,32,41,.95)', instBg: 'rgba(26,32,41,.82)', green: '#63d6a8', warn: '#ffb066'
   };
   var P = PAL_LIGHT;
-  function setPal() { P = document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT; }
+  function setPal() {
+    P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
+      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+  }
   setPal();
   document.addEventListener('themechange', setPal);
+  document.addEventListener('viewmodechange', setPal);
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function fmt(v, d) { return Number(v).toFixed(d).replace('.', ','); }

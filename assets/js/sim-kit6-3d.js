@@ -27,9 +27,13 @@
     pointer: '#ff6b5e', ink: '#e8e6df', mute: '#aab4c3', blue: '#6a9bff', red: '#ff6b5e', green: '#63d6a8'
   };
   var P = PAL_LIGHT;
-  function setPal() { P = document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT; }
+  function setPal() {
+    P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
+      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+  }
   setPal();
   document.addEventListener('themechange', setPal);
+  document.addEventListener('viewmodechange', setPal);
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function fmt(v, d) { return Number(v).toFixed(d).replace('.', ','); }
@@ -331,41 +335,47 @@
 
     function drawRopeLine(x1, y1, x2, y2) {
       var ax = sx(x1), ay = sy(y1), bx = sx(x2), by = sy(y2);
+      var schem = window.isSchematic && window.isSchematic();
       ctx.save();
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
       ctx.strokeStyle = P.ink;
-      ctx.globalAlpha = 0.38;
-      ctx.lineWidth = Math.max(4, px(0.011));
+      ctx.globalAlpha = schem ? 1 : 0.38;
+      ctx.lineWidth = schem ? 4.8 : Math.max(4, px(0.011));
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.strokeStyle = P.rope;
-      ctx.lineWidth = Math.max(2.4, px(0.007));
+      ctx.lineWidth = schem ? 3.2 : Math.max(2.4, px(0.007));
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,238,210,.62)';
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
+      if (!schem) {
+        ctx.strokeStyle = 'rgba(255,238,210,.62)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
     function drawRopeArc(x, y, r, start, end) {
+      var schem = window.isSchematic && window.isSchematic();
       ctx.save();
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(sx(x), sy(y), px(r), start, end);
       ctx.strokeStyle = P.ink;
-      ctx.globalAlpha = 0.38;
-      ctx.lineWidth = Math.max(4, px(0.011));
+      ctx.globalAlpha = schem ? 1 : 0.38;
+      ctx.lineWidth = schem ? 4.8 : Math.max(4, px(0.011));
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.strokeStyle = P.rope;
-      ctx.lineWidth = Math.max(2.4, px(0.007));
+      ctx.lineWidth = schem ? 3.2 : Math.max(2.4, px(0.007));
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,238,210,.62)';
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
+      if (!schem) {
+        ctx.strokeStyle = 'rgba(255,238,210,.62)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

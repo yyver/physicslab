@@ -27,9 +27,13 @@
     pointer: '#ff6b5e', green: '#63d6a8', warn: '#ffb066', axis: 'rgba(190,205,225,.28)'
   };
   var P = PAL_LIGHT;
-  function setPal() { P = document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT; }
+  function setPal() {
+    P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
+      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+  }
   setPal();
   document.addEventListener('themechange', setPal);
+  document.addEventListener('viewmodechange', setPal);
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function fmt(v, d) { return Number(v).toFixed(d).replace('.', ','); }
@@ -245,7 +249,7 @@
       ctx.arc(p.x, p.y, Math.max(5, H * 0.012), 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = P.string;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = window.isSchematic && window.isSchematic() ? 3.2 : 2;
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(b.x, b.y);

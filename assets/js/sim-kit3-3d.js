@@ -27,9 +27,13 @@
     accent: '#6a9bff', red: '#ff6b5e', green: '#63d6a8', selected: '#6a9bff', warn: '#ffb066'
   };
   var P = PAL_LIGHT;
-  function setPal() { P = document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT; }
+  function setPal() {
+    P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
+      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+  }
   setPal();
   document.addEventListener('themechange', setPal);
+  document.addEventListener('viewmodechange', setPal);
 
   var PALETTE = ['source', 'switch', 'ammeter', 'voltmeter', 'resistor1', 'resistor2', 'rheostat'];
   var TYPES = {
