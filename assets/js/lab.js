@@ -112,4 +112,24 @@
       slot.hidden = true;
     }
   }
+
+  /* Сцена и самостоятельная работа комплекта 6. */
+  if (lab.kit === 6 && window.SimKit6) {
+    var stage6 = document.getElementById('sim-stage');
+    if (stage6) {
+      var sim6 = window.SimKit6.mount(stage6, lab);
+      if (window.SelfKit6) window.SelfKit6.mount(sim6, lab);
+      slot.hidden = true;
+    }
+  }
+
+  /* Конструктор цепи и самостоятельная работа комплекта 3. */
+  if (lab.kit === 3 && window.SimKit3) {
+    var stage3 = document.getElementById('sim-stage');
+    if (stage3) {
+      var sim3 = window.SimKit3.mount(stage3, lab);
+      if (window.SelfKit3) window.SelfKit3.mount(sim3, lab);
+      slot.hidden = true;
+    }
+  }
 })();
