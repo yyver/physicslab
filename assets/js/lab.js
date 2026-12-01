@@ -132,4 +132,14 @@
       slot.hidden = true;
     }
   }
+
+  /* Оптическая скамья и самостоятельная работа комплекта 4. */
+  if (lab.kit === 4 && window.SimKit4) {
+    var stage4 = document.getElementById('sim-stage');
+    if (stage4) {
+      var sim4 = window.SimKit4.mount(stage4, lab);
+      if (window.SelfKit4) window.SelfKit4.mount(sim4, lab);
+      slot.hidden = true;
+    }
+  }
 })();
