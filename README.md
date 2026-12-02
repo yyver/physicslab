@@ -1,4 +1,4 @@
-#yyver.github.io/physicslab.github.io
+## yyver.github.io/physicslab.github.io
 # Лаборатории ОГЭ — сайт-практикум
 
 Учебный проект: сайт для подготовки к экспериментальному заданию № 17 ОГЭ по физике.
