@@ -272,12 +272,18 @@
       ['left', 'right'].forEach(function (side) {
         var w = leverWeight(side);
         var beamY = sy(leverY(w.x));
-        ctx.strokeStyle = P.rope;
-        ctx.lineWidth = 2;
+        ctx.save();
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(w.cx, beamY);
         ctx.lineTo(w.cx, w.cy - w.box / 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4.2;
         ctx.stroke();
+        ctx.strokeStyle = P.rope;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
         ctx.fillStyle = side === 'left' ? P.weight : P.block;
         ctx.strokeStyle = P.weightEdge;
         ctx.lineWidth = 1.5;

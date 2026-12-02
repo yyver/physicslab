@@ -38,6 +38,26 @@
       'instEdge', 'edge', 'rail', 'wire', 'wireGlow', 'copper', 'ray', 'ray2',
       'object', 'image', 'string', 'rope', 'bob', 'bodyEdge', 'tankEdge', 'tankEdge2', 'dash'
     ].forEach(function (k) { if (k in p) p[k] = '#111111'; });
+    p.screen = '#ffffff';
+    p.comp = '#f6f6f6';
+    p.source = '#f4f4f4';
+    p.resistor = '#ededed';
+    p.meter = '#f8f8f8';
+    p.switch = '#f1f1f1';
+    p.rheo = '#eeeeee';
+    p.board = '#ffffff';
+    p.glass = '#f8f8f8';
+    p.block = '#ececec';
+    p.weight = '#dedede';
+    p.wood = '#eeeeee';
+    p.table = '#f5f5f5';
+    p.bench = '#f0f0f0';
+    p.metal = '#e2e2e2';
+    p.metalDark = '#c8c8c8';
+    p.spring = '#111111';
+    p.object = '#111111';
+    p.image = '#111111';
+    p.bob = '#111111';
     p.wireGlow = '#ffffff';
     p.string = '#000000';
     p.rope = '#000000';

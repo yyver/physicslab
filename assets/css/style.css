@@ -73,10 +73,12 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
 
 body {
   margin: 0;
+  min-width: 0;
+  overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-body);
@@ -115,6 +117,7 @@ a { color: var(--accent-ink); }
   top: 0;
   z-index: 50;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
@@ -166,7 +169,11 @@ a { color: var(--accent-ink); }
 
 .site-nav {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: clamp(14px, 3vw, 32px);
+  min-width: 0;
 }
 
 .site-nav a {
@@ -186,6 +193,7 @@ a { color: var(--accent-ink); }
 
 main {
   width: min(1180px, 100% - clamp(32px, 8vw, 96px));
+  max-width: 100%;
   margin: 0 auto;
 }
 
@@ -736,8 +744,15 @@ main {
 }
 
 @media (max-width: 640px) {
-  .site-header { padding: 12px 18px; }
+  .site-header { align-items: flex-start; gap: 10px 16px; padding: 12px 18px; }
+  .site-nav {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
   .site-nav a { font-size: 12.5px; }
+  .site-nav .view-toggle { min-width: 64px; padding: 0 7px; }
+  .theme-toggle { margin-left: 0; }
   .brand-text small { display: none; }
   .hero-stats { gap: 22px; }
   .cards { grid-template-columns: 1fr; }
@@ -808,16 +823,18 @@ main {
 
 .lab-grid {
   display: grid;
-  grid-template-columns: 1.55fr .9fr;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, .9fr);
   gap: 18px;
   align-items: start;
   margin-top: 18px;
+  min-width: 0;
 }
 
 .lab-main, .lab-side {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
 
 .lab-side { position: sticky; top: 84px; }
@@ -952,16 +969,20 @@ main {
 .sim-stage {
   margin-top: 18px;
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
   gap: 14px;
+  align-items: stretch;
+  min-width: 0;
 }
 
 .sim-stage[hidden] { display: none; }
 
 .sim-view {
   position: relative;
-  min-height: 420px;
-  aspect-ratio: 16 / 10;
+  width: 100%;
+  height: clamp(340px, 54vw, 520px);
+  min-width: 0;
+  min-height: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
@@ -1001,10 +1022,13 @@ main {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   padding: 18px;
   background: var(--paper-2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .sim-panel h3 {
@@ -1018,6 +1042,8 @@ main {
 
 .sim-readout {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 8px 0;
@@ -1026,6 +1052,31 @@ main {
 }
 
 .sim-readout b { font-family: var(--font-mono); font-weight: 600; }
+
+.sim-readout input,
+.sim-readout select,
+.self-work input,
+.self-work select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.sim-readout select { flex: 1 1 170px; }
+
+.sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sim-actions .sim-btn { flex: 1 1 112px; }
 
 .sim-btn {
   appearance: none;
@@ -1048,9 +1099,12 @@ main {
 .sim-table th, .sim-table td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
 .sim-table th { color: var(--muted); font-weight: 600; }
 
-@media (max-width: 900px) {
+.self-work { min-width: 0; overflow: hidden; }
+.self-work #self-body { min-width: 0; }
+.self-work .sim-table input { width: 100%; min-width: 0; }
+
+@media (max-width: 1100px) {
   .sim-stage { grid-template-columns: 1fr; }
-  .sim-view { min-height: 300px; }
 }
 .sim-slot p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 
@@ -1136,6 +1190,36 @@ main {
   .prevnext { grid-template-columns: 1fr; }
   .prevnext-link.next { text-align: left; }
   .prevnext > span { display: none; }
+  .lab-page { padding-top: 20px; }
+  .panel { padding: 18px; }
+  .formula-big { margin-top: 20px; padding: 20px 14px; }
+  .sim-stage { gap: 12px; }
+  .sim-view { height: clamp(340px, 102vw, 390px); }
+  .sim-panel { gap: 10px; padding: 14px; }
+  .sim-btn { padding: 10px 12px; }
+  .self-work .sim-table thead { display: none; }
+  .self-work .sim-table tbody,
+  .self-work .sim-table tr,
+  .self-work .sim-table td { display: block; }
+  .self-work .sim-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .self-work .sim-table td { padding: 0; border: 0; }
+  .self-work .sim-table td:first-child {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .self-work .sim-table td:nth-child(2)::before { content: 'Значение'; display: block; margin-bottom: 4px; color: var(--muted); font-size: 11px; }
+  .self-work .sim-table td:nth-child(3)::before { content: '± погрешность'; display: block; margin-bottom: 4px; color: var(--muted); font-size: 11px; }
+  .self-work .sim-table input { width: 100%; }
+  .self-work .sim-readout { align-items: stretch; }
+  .self-work .sim-readout input,
+  .self-work .sim-readout select { width: 100%; flex-basis: 100%; }
 }
 
 @media print {

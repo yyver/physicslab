@@ -463,7 +463,7 @@
       '<label><input type="checkbox" data-show="pct" checked> Погружённая часть</label>' +
       '<label><input type="checkbox" data-show="scale" checked> Шкала литров</label>' +
       '<label><input type="checkbox" data-show="vol" checked> Объём жидкости</label>' +
-      '<div style="display:flex;gap:8px"><button type="button" class="sim-btn primary" id="ui-drop">Бросить в воду</button>' +
+      '<div class="sim-actions"><button type="button" class="sim-btn primary" id="ui-drop">Бросить в воду</button>' +
       '<button type="button" class="sim-btn" id="ui-reset">Вернуть</button></div>';
 
     function q(id) { return panel.querySelector('#' + id); }

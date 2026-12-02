@@ -236,6 +236,7 @@
 
     function drawPendulum() {
       var Pn = S.pendulum, b = bobPos(), p = b.p;
+      var schem = window.isSchematic && window.isSchematic();
       ctx.strokeStyle = P.metal;
       ctx.lineWidth = Math.max(5, H * 0.013);
       ctx.beginPath();
@@ -248,12 +249,18 @@
       ctx.beginPath();
       ctx.arc(p.x, p.y, Math.max(5, H * 0.012), 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = P.string;
-      ctx.lineWidth = window.isSchematic && window.isSchematic() ? 3.2 : 2;
+      ctx.save();
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = schem ? 6 : 4;
       ctx.stroke();
+      ctx.strokeStyle = P.string;
+      ctx.lineWidth = schem ? 3.2 : 2.4;
+      ctx.stroke();
+      ctx.restore();
       var rb = Math.max(13, W * 0.024);
       ctx.fillStyle = P.bob;
       ctx.strokeStyle = P.blockEdge;

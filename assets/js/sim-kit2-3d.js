@@ -449,6 +449,7 @@
 
     function drawSpringCoil(topY, bottomY) {
       var pts = [], n = SPRING.coils * 24;
+      var schem = window.isSchematic && window.isSchematic();
       for (var i = 0; i <= n; i++) {
         var t = i / n;
         var ang = t * SPRING.coils * Math.PI * 2;
@@ -457,12 +458,20 @@
         var y = topY + (bottomY - topY) * t;
         pts.push(project([x, y, z]));
       }
-      ctx.strokeStyle = P.spring;
-      ctx.lineWidth = Math.max(2, Math.min(4, project([0, 0, 0]).s * 0.004));
+      var springWidth = Math.max(2.4, Math.min(4.5, project([0, 0, 0]).s * 0.004));
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j].x, pts[j].y);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = springWidth + (schem ? 3.4 : 2.2);
       ctx.stroke();
+      ctx.strokeStyle = P.spring;
+      ctx.lineWidth = springWidth;
+      ctx.stroke();
+      ctx.restore();
     }
 
     function drawRuler(extMm) {
