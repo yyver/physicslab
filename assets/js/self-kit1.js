@@ -28,7 +28,19 @@
   function F(k, label, unit, div, t) { return { k: k, label: label, unit: unit, div: div, t: t }; }
   function fdiv(f, T) { return typeof f.div === 'function' ? f.div(T) : f.div; }
   function forceDiv(t) { return function (T) { return dynOf(t(T)).div; }; }
-  function pf(k, label, frac) { var t = function (T) { return T.FA * frac; }; return F(k, label, 'Н', forceDiv(t), t); }
+  function pf(k, label, frac) {
+    var t = function (T) { return T.FA * frac; };
+    var field = F(k, label, 'Н', forceDiv(t), t);
+    // В опытах 1.3–1.5 силу можно получить разностью двух показаний.
+    // Динамометры для P₁ и P₂ могут иметь разную цену деления.
+    field.difference = function (T) {
+      const air = Dynamometer.measure(T.P1, true);
+      const wet = Dynamometer.measure(T.P1 - t(T), true);
+      if (T.P1 < t(T) || air.overflow || wet.overflow) return null;
+      return { value: air.rounded - wet.rounded, error: air.step + wet.step };
+    };
+    return field;
+  }
 
   var SPEC = {
     'k1-1': {
@@ -90,8 +102,18 @@
       var d = fdiv(f, T);
       var rOk = Math.abs(e.x - f.t(T)) <= d + 1e-9;
       var eOk = e.err >= d * 0.5 - 1e-9 && e.err <= d * 1.5 + 1e-9;
+      const measured = f.difference && f.difference(T);
+      if (measured && Math.abs(e.x - measured.value) < 1e-9) {
+        rOk = true;
+        eOk = eOk || Math.abs(e.err - measured.error) < 1e-9;
+      }
       if (!rOk) { readOk = false; items.push({ ok: false, text: f.label + ': показание отличается от прибора больше чем на цену деления. Считайте ещё раз.' }); }
-      if (!noErr && !eOk) { errOk = false; items.push({ ok: false, text: f.label + ': абсолютная погрешность прямого измерения равна цене деления прибора (' + String(d).replace('.', ',') + ' ' + f.unit + ').' }); }
+      if (!noErr && !eOk) {
+        errOk = false;
+        const tip = measured ? 'Для разности показаний сложите цены делений двух шкал.' :
+          'Погрешность прямого измерения равна цене деления прибора (' + String(d).replace('.', ',') + ' ' + f.unit + ').';
+        items.push({ ok: false, text: f.label + '. ' + tip });
+      }
     });
 
     var finalOk = true;
@@ -131,7 +153,10 @@
       body.innerHTML = '<p class="exam-note">Для этой работы режим самостоятельной работы появится позже.</p>';
       return;
     }
-    var h = '<p class="exam-note">Считайте показания в сцене, запишите значения и абсолютную погрешность прямого измерения (равна цене деления прибора) и нажмите «Проверить».</p>' +
+    const tip = sp.fields[0].difference
+      ? 'Снимите вес на подвесе при 0% и при нужном погружении. Для силы Архимеда вычтите второе показание из первого. Для погрешности сложите цены делений обеих шкал.'
+      : 'Считайте показания в сцене, запишите значения и абсолютную погрешность прямого измерения (равна цене деления прибора) и нажмите «Проверить».';
+    var h = '<p class="exam-note">' + tip + '</p>' +
       '<table class="sim-table"><thead><tr><th>Величина</th><th>Значение</th><th>± погрешность</th></tr></thead><tbody>';
     sp.fields.forEach(function (f) {
       h += '<tr><td>' + f.label + ', ' + f.unit + '</td>' +

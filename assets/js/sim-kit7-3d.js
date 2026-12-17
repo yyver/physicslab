@@ -14,17 +14,10 @@
     metal: '#8b98aa', metalEdge: 'rgba(40,52,70,.35)', ink: '#17202c', mute: '#5b6675',
     red: '#d8453b', blue: '#2f6bd8', green: '#1f8a63', instBg: 'rgba(255,255,255,.84)', tagBg: 'rgba(255,255,255,.95)'
   };
-  var PAL_DARK = {
-    bgTop: '#1d2430', bgBot: '#141922', grid: 'rgba(150,165,190,.13)',
-    table: '#66513d', tableEdge: 'rgba(230,220,205,.22)', glass: 'rgba(95,165,220,.20)',
-    glassEdge: '#8ec7ee', waterCold: 'rgba(80,150,220,.34)', waterHot: 'rgba(230,130,90,.34)',
-    metal: '#9aa7b8', metalEdge: 'rgba(220,230,245,.25)', ink: '#e8e6df', mute: '#aab4c3',
-    red: '#ff6b5e', blue: '#6a9bff', green: '#63d6a8', instBg: 'rgba(26,32,41,.84)', tagBg: 'rgba(26,32,41,.95)'
-  };
   var P = PAL_LIGHT;
   function setPal() {
     P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
-      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+      PAL_LIGHT;
   }
   setPal();
   document.addEventListener('themechange', setPal);
@@ -57,9 +50,9 @@
     };
     var W = 800, H = 420, DPR = 1;
     function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = view.clientWidth || 800;
       H = view.clientHeight || 420;
+      DPR = Scene.resolution(W, H);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       canvas.style.width = W + 'px';
@@ -89,10 +82,17 @@
     S.measure = function () { return sync(); };
     S.mix = function () {
       if (S.mixed) return;
+      const g=geometry();
+      startX=S.dragging?S.dragX/W:g.source/W;
+      startY=(S.dragging?S.dragY+(metalMode?0:g.h*.4):g.base-(metalMode?g.h*.52:0))/H;
+      transfer=returning=0;
       S.mixed = true;
+      const pause=stage.querySelector('#ui-pause');
+      if(pause?.getAttribute('aria-pressed')==='true') pause.click();
       S.progress = 0;
     };
     S.reset = function () {
+      transfer=returning=0;liquid.reset();drag=null;
       S.mixed = false;
       S.progress = 0;
       S.currentT = metalMode ? 20 : WATER.coldT;
@@ -100,162 +100,155 @@
     };
     sync();
 
-    function tag(text, x, y, color) {
-      ctx.font = '600 11px ui-monospace, Consolas, monospace';
-      var w = ctx.measureText(text).width + 12;
-      ctx.fillStyle = P.tagBg;
-      ctx.fillRect(x, y - 10, w, 20);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(x, y - 10, w, 20);
-      ctx.fillStyle = P.ink;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, x + 6, y);
-    }
+    var labels = Scene.labels(ctx, function () { return P; });
+    var tag = labels.tag;
 
-    function drawBackground() {
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, P.bgTop);
-      g.addColorStop(1, P.bgBot);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = P.grid;
-      ctx.lineWidth = 1;
-      for (var x = 0; x < W; x += 30) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-      }
-      for (var y = 0; y < H; y += 30) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      }
-      ctx.fillStyle = P.table;
-      ctx.strokeStyle = P.tableEdge;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(W * 0.08, H * 0.76, W * 0.84, H * 0.05, 8);
-      ctx.fill();
-      ctx.stroke();
+    const B=Bench, liquid=B.water();
+    let transfer=0, returning=0, startX=0,startY=0;
+    function smooth(t) { t=clamp(t,0,1);return t*t*(3-2*t); }
+    function geometry() {
+      const w=Math.min(W*.29,H*.36),h=H*.42;
+      return { w,h, x:W*.29, source:W*.735,base:H*.82 };
     }
+    function drawProbe(x,base,h,temp) {
+      const y=base-h;
+      const paint=isSchematic()?'#fff':B.gradient(ctx,x-8,0,x+8,0,['#97a8b1','#fff','#dde5ed','#9eb1bf']);
+      B.box(ctx,x-8,y,16,h,7,paint,'#5d768a');
+      B.oval(ctx,x,base-8,4,4,P.red);
+      B.rod(ctx,x,base-8,x,base-14-(h-23)*temp/100,2.5,'ink');
+      B.poly(ctx,[[x,base-8],[x,base-14-(h-23)*temp/100]],null,P.red,2);
+      for(let i=0;i<=20;i++) {
+        const a=base-14-(h-23)*i/20;
+        B.poly(ctx,[[x+2,a],[x+(i%2?5:7),a]],null,P.ink,.75);
+      }
+      tag(fmt(temp,0)+' °C',x-20,y-16,P.red);
+    }
+    function vessel(cx,base,w,h,amount,hot=false,tilt=0) {
+      const x=cx-w/2,top=base-h, ry=w*.075, glass=isSchematic()?'#111':'#638097';
+      ctx.save();
+      // При переливании носик сосуда остаётся над приёмником.
+      ctx.translate(x,top);ctx.rotate(-tilt);ctx.translate(-x,-top);
+      B.oval(ctx,cx,base,w/2,ry,isSchematic()?'#fff':'#c3d3dfbc',glass);
+      B.box(ctx,x,top,w,h,4,isSchematic()?'#fff':'#e6f4ff4d',glass);
+      B.oval(ctx,cx,top,w/2,ry,isSchematic()?'#fff':'#ffffff66',glass);
 
-    function vessel(x, y, w, h, hot) {
-      ctx.fillStyle = P.glass;
-      ctx.strokeStyle = P.glassEdge;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = hot ? P.waterHot : P.waterCold;
-      ctx.beginPath();
-      ctx.roundRect(x + 3, y + h * 0.34, w - 6, h * 0.60, 5);
-      ctx.fill();
-      if (window.isSchematic && window.isSchematic()) {
-        var wx = x + 3, wy = y + h * 0.34, ww = w - 6, wh = h * 0.60;
+      if(amount>0) {
+        const level=base-h*amount;
+        const col=hot?['#f5c4a683','#d87846b8']:['#7ecaff84','#237fcec4'];
+        const fill=isSchematic()?'#ddd':B.gradient(ctx,0,level,0,base,col);
         ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(wx, wy, ww, wh, 5);
-        ctx.clip();
-        ctx.strokeStyle = 'rgba(0,0,0,.48)';
-        ctx.lineWidth = 1;
-        for (var sx = wx - wh; sx < wx + ww; sx += 10) {
-          ctx.beginPath(); ctx.moveTo(sx, wy + wh); ctx.lineTo(sx + wh, wy); ctx.stroke();
-        }
-        if (hot) {
-          for (var sx2 = wx; sx2 < wx + ww + wh; sx2 += 10) {
-            ctx.beginPath(); ctx.moveTo(sx2, wy); ctx.lineTo(sx2 - wh, wy + wh); ctx.stroke();
+        ctx.beginPath();ctx.rect(x+2,top,w-4,h);ctx.clip();
+        if(tilt>.001) {
+          // Горизонтальная поверхность в наклонённом стакане. Площадь сечения
+          // жидкости задаёт расстояние от дна до границы на левой стенке.
+          const slope=Math.tan(tilt);
+          const cut=Math.sqrt(2*w*h*amount*slope);
+          const depth=slope*w>2*h*amount?cut:h*amount+w*slope/2;
+          B.poly(ctx,[[x,base-depth],[x+w,base-depth+w*slope],[x+w,base],[x,base]],fill,glass);
+        } else {
+          const points=hot?[[x,level],[x+w,level]]:liquid.surface(x,level,w);
+          B.poly(ctx,[...points,[x+w,base],[x,base]],fill);
+          B.oval(ctx,cx,level,w/2,ry,hot?'#ffdab488':'#b2e3ff88');
+          B.poly(ctx,points,null,isSchematic()?'#222':'#fff',1.7);
+          if(isSchematic()) {
+            for(let u=x-h;u<x+w;u+=10) B.poly(ctx,[[u,base],[u+h*amount,level]],null,'#777',.65);
           }
         }
         ctx.restore();
-        ctx.strokeStyle = P.ink;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(wx, wy);
-        ctx.lineTo(wx + ww, wy);
-        ctx.stroke();
+        if(!hot) {
+          liquid.shimmer(ctx,x,level,w,base-level);
+          liquid.spray(ctx,x,level,w);
+        }
       }
+      if(!isSchematic()) {
+        const shine=B.gradient(ctx,x,0,x+w,0,['#ffffff90','#ffffff1a','#fff0','#7996b23d','#ffffff8c']);
+        B.box(ctx,x+1,top,w-2,h,3,shine);
+        B.box(ctx,x+6,top+ry+5,3,h-ry-12,1,'#ffffffaa');
+        B.oval(ctx,cx,top,w/2,ry,null,'#ffffffcc');
+      }
+      for(let i=1;i<=8;i++){
+        const yy=base-h*i/10;
+        B.poly(ctx,[[x+w*.82,yy],[x+w*(i%2?.88:.94),yy]],null,glass);
+      }
+      ctx.restore();
     }
 
-    function thermometer(x, y, t) {
-      ctx.strokeStyle = P.metalEdge;
-      ctx.fillStyle = P.instBg;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(x, y, 22, 112, 10);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = P.red;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x + 11, y + 102);
-      ctx.lineTo(x + 11, y + 22 + (100 - clamp(t, 0, 100)) * 0.72);
-      ctx.stroke();
-      ctx.fillStyle = P.ink;
-      ctx.font = '700 10px ui-monospace, Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(fmt(t, 0) + '°', x + 11, y + 120);
+    function sample(x,y,w) {
+      B.oval(ctx,x,y-w*.18,4,5,null,P.ink);
+      B.weight(ctx,x,y,w*.31,w*.36);
     }
-
-    function drawMetalCylinder(x, y) {
-      ctx.fillStyle = P.metal;
-      ctx.strokeStyle = P.metalEdge;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(x - 18, y - 12, 36, 24, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = P.ink;
-      ctx.beginPath();
-      ctx.moveTo(x - 9, y - 12);
-      ctx.lineTo(x - 9, y + 12);
-      ctx.moveTo(x + 9, y - 12);
-      ctx.lineTo(x + 9, y + 12);
-      ctx.stroke();
+    function metalPosition(g,p) {
+      const px=S.mixed?startX*W:g.source,py=S.mixed?startY*H:g.base-g.h*.52;
+      const x=S.dragging?S.dragX:px+(g.x+g.w*.08-px)*smooth(p/.4);
+      const y=S.dragging?S.dragY:py+(H*.204-py)*smooth(p/.2)+(g.base-g.h*.24-H*.204)*smooth((p-.45)/.55);
+      const depth=y+g.w*.18-(g.base-g.h*.55);
+      // Сечение цилиндра составляет около десятой части сечения сосуда.
+      const submerged=Math.abs(x-g.x)<g.w*.33?clamp(depth/.9,0,g.w*.36):0;
+      return {x,y,submerged};
     }
-
-    function drawCalorimeter() {
-      var x = W * 0.18, y = H * 0.38, w = W * 0.20, h = H * 0.31;
-      vessel(x, y, w, h, S.mixed);
-      thermometer(x + w * 0.12, y - 30, S.currentT);
-      tag('калориметр', x, y - 18, P.mute);
-      if (S.metalMode && S.mixed) drawMetalCylinder(x + w / 2, y + h * 0.68);
-    }
-
-    function drawHotSource() {
-      var x = W * 0.67, y = H * 0.39, w = W * 0.18, h = H * 0.30;
-      vessel(x, y, w, h, true);
-      thermometer(x + w * 0.70, y - 30, metalMode ? METAL.t : WATER.hotT);
-      if (metalMode) {
-        var cx = S.dragging ? S.dragX : x + w / 2;
-        var cy = S.dragging ? S.dragY : y + 28;
-        drawMetalCylinder(cx, cy);
-        tag('100 °C', cx + 22, cy, P.red);
+    S.draw=function(){
+      labels.start(W,H);
+      B.background(ctx,W,H);
+      const {x,base,w,h,source}=geometry();
+      const p=transfer, rise=smooth(p/.4), metal=metalMode?metalPosition(geometry(),p):null;
+      const poured=metalMode?0:smooth((p-.41)/.59);
+      const amount=metalMode ? .55+.1*metal.submerged/h:.45+.30*poured;
+      B.shadow(ctx,x,base+8,w*.91,w*.2);
+      B.shadow(ctx,source,base+8,w*.76,w*.14);
+      B.block(ctx,x-w*.62,base+3,w*1.21,Math.max(8,h*.063),'ink',4);
+      vessel(x,base,w,h,amount);
+      drawProbe(x-w*.27,base-h*.19,h*1.07,S.currentT);
+      B.text(ctx,'Калориметр',x,base+H*.103,P.ink,12);
+      if(metalMode) {
+        vessel(source,base,w*.81,h*.84,.65,true);
+        const {x:px,y:py}=metal;
+        sample(px,py,w);
+        if(!isSchematic()) {
+          const tankX=px<source-w*.8 ? x:source, left=tankX===x;
+          const level=left?base-h*amount:base-h*.84*.65;
+          const width=left?w:w*.81;
+          ctx.save();
+          ctx.beginPath();ctx.rect(tankX-width/2,level,width,base-level);ctx.clip();
+          B.box(ctx,px-w*.156,py-w*.19,w*.312,w*.39,w*.028,left?'#499ce670':'#fb955640');
+          B.poly(ctx,[[px-w*.18,level],[px+w*.18,level]],null,'#ffffffaa',1.4);
+          ctx.restore();
+        }
+        if(!S.mixed || p<.55) tag('100 °C',px-w*.2,py-w*.28,P.red);
+        B.text(ctx,'Горячая вода',source,base+H*.103,P.ink,12);
       } else {
-        tag('горячая вода 80 °C', x - 4, y - 18, P.red);
+        const sw=w*.75,sh=h*.8;
+        const px=S.dragging?S.dragX:source+((S.mixed?startX*W:source)-source)+(x+w*.09+sw/2-startX*W)*rise;
+        const py=S.dragging?S.dragY+sh*.5:base+((S.mixed?startY*H:base)-base)+(Math.max(H*.245,sw+8)+sh-startY*H)*rise;
+        const fill=.64*(1-poured);
+        // Угол подбирается так, чтобы свободная поверхность доходила до края.
+        const tilt=fill>.5?Math.atan(2*sh*(1-fill)/sw):Math.atan2(sh,2*sw*fill);
+        if(p>.41 && p<1) {
+          const end=base-amount*h;
+          ctx.beginPath();ctx.moveTo(px-sw/2,py-sh);
+          ctx.quadraticCurveTo(px-sw/2-9,py-sh+6,x+w*.02,end);
+          ctx.strokeStyle=isSchematic()?'#111':'#579dcc';ctx.lineWidth=2+5*Math.sin(Math.PI*poured);ctx.stroke();
+          ctx.strokeStyle='#e2f5ff';ctx.lineWidth=1.6;ctx.stroke();
+        }
+        const back=smooth(returning);
+        vessel(px+(source-px)*back,py+(base-py)*back,sw,sh,fill,true,tilt*rise*(1-back));
+        if(!S.mixed) tag('80 °C',px-18,py-sh-22,P.red);
+        B.text(ctx,S.mixed?'Стакан':'Горячая вода',source,base+H*.103,P.ink,12);
       }
-    }
-
-    S.draw = function () {
-      drawBackground();
-      drawCalorimeter();
-      drawHotSource();
-      tag(S.mixed ? (S.progress >= 1 ? 'тепловое равновесие' : 'идёт теплообмен') : 'перенесите горячее тело', W * 0.08, H * 0.12, S.mixed ? P.green : P.blue);
+      if(S.mixed && S.progress>=1) tag('Тепловое равновесие',W*.5-64,H*.09,P.green);
     };
-
     function localPoint(e) {
       var r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     }
     function hotHit(p) {
       if (S.mixed) return false;
-      if (metalMode) {
-        var cx = W * 0.76, cy = H * 0.39 + 28;
-        return Math.abs(p.x - cx) < 28 && Math.abs(p.y - cy) < 24;
-      }
-      return p.x > W * 0.67 && p.x < W * 0.85 && p.y > H * 0.39 && p.y < H * 0.69;
+      const g=geometry();
+      if(metalMode) return Math.hypot(p.x-g.source,p.y-g.base+g.h*.52)<Math.max(28,g.w*.25);
+      return Math.abs(p.x-g.source)<g.w*.4 && p.y>g.base-g.h*.9 && p.y<g.base;
     }
     function inCalorimeter(p) {
-      return p.x > W * 0.17 && p.x < W * 0.39 && p.y > H * 0.32 && p.y < H * 0.70;
+      const g=geometry();
+      return Math.abs(p.x-g.x)<g.w*.68 && p.y>g.base-g.h*1.6 && p.y<g.base+12;
     }
     var drag = null;
     canvas.style.touchAction = 'none';
@@ -303,7 +296,8 @@
 
     S.updatePanel = function () {
       var d = S.data;
-      q('ro-status').textContent = d.ready ? 'тепловое равновесие' : (d.mixed ? 'идёт теплообмен' : 'ожидание');
+      q('ro-status').textContent = d.ready ? 'тепловое равновесие' : !d.mixed ? 'ожидание' :
+        S.progress>0 ? 'идёт теплообмен' : metalMode?'перенос цилиндра':'наклон стакана';
       q('ro-m1').textContent = fmt(d.m1Rounded, 3) + ' кг';
       q('ro-m2').textContent = fmt(d.m2Rounded, 3) + ' кг';
       q('ro-t1').textContent = fmt(d.t1Rounded, 0) + ' °C';
@@ -316,23 +310,32 @@
       panel.dataset.m2 = d.m2Rounded.toFixed(3);
     };
 
-    var last = performance.now();
-    function frame(now) {
-      requestAnimationFrame(frame);
-      var dt = Math.min((now - last) / 1000, 0.12);
-      last = now;
-      if (document.hidden) return;
-      if (S.mixed && S.progress < 1) {
-        S.progress = Math.min(1, S.progress + dt / 2.5);
-        var start = metalMode ? 20 : WATER.coldT;
-        var e = S.progress * S.progress * (3 - 2 * S.progress);
-        S.currentT = start + (S.finalT - start) * e;
+    Scene.run(view, function (dt) {
+      if(S.mixed && S.progress<1 && dt) {
+        const before=transfer;
+        transfer=Math.min(1,transfer+dt/(metalMode ? .94:1.55));
+        const contact=metalMode && metalPosition(geometry(),transfer).submerged>0;
+        if(contact && !metalPosition(geometry(),before).submerged) liquid.disturb(.58,.16,.95,true);
+        if(!metalMode && transfer>.41 && transfer<1) {
+          if(before<=.41) liquid.disturb(.51,.045,.58,true);
+          liquid.disturb(.51,.055,dt*(1.9+Math.sin(transfer*72)*5));
+        }
+        if(transfer===1) returning=Math.min(1,returning+dt/.6);
+        if(metalMode?contact:transfer>.41) {
+          S.progress=Math.min(1,S.progress+dt/2.5);
+          const f=metalMode?(1-Math.exp(-4*S.progress))/(1-Math.exp(-4)):
+            smooth((transfer-.41)/.59);
+          const m=WATER.hotM*f;
+          S.currentT=metalMode?20+(S.finalT-20)*f:
+            (WATER.coldM*WATER.coldT+m*WATER.hotT)/(WATER.coldM+m);
+        }
       }
+      const rippling=liquid.advance(dt);
       sync();
       S.updatePanel();
       S.draw();
-    }
-    requestAnimationFrame(frame);
+      return rippling || S.mixed && S.progress < 1;
+    });
     return S;
   }
 

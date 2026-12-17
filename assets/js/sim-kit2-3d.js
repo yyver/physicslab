@@ -21,14 +21,7 @@
   function periodOf(mass) { return 2 * Math.PI * Math.sqrt(mass / K_SPRING); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function fmt(v, d) { return v.toFixed(d).replace('.', ','); }
-  function roundTo(v, step) { return Math.round(v / step) * step; }
-  function shade(hex, k) {
-    var n = parseInt(hex.slice(1), 16);
-    var r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * k)));
-    var g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * k)));
-    var b = Math.max(0, Math.min(255, Math.round((n & 255) * k)));
-    return 'rgb(' + r + ',' + g + ',' + b + ')';
-  }
+
 
   var PAL_LIGHT = {
     bgTop: '#f5f6f8', bgBot: '#dfe3e9', floor: 'rgba(130,140,158,.16)', grid: 'rgba(105,116,136,.22)',
@@ -39,19 +32,11 @@
     tagBg: 'rgba(255,255,255,.95)', instBg: 'rgba(255,255,255,.82)', instEdge: 'rgba(40,52,75,.78)',
     pointer: '#d8453b', ink: '#1a2230', mute: '#4d5d73', blue: '#2f6bd8', red: '#d8453b', green: '#1f8a63'
   };
-  var PAL_DARK = {
-    bgTop: '#1d2430', bgBot: '#141922', floor: 'rgba(95,108,128,.18)', grid: 'rgba(150,165,190,.14)',
-    table: '#66513d', tableEdge: 'rgba(230,220,205,.25)',
-    metal: '#6d7888', metalDark: '#424d5d', metalEdge: 'rgba(220,230,245,.25)',
-    spring: '#a7b4c8', weight: '#596678', weightEdge: 'rgba(0,0,0,.55)',
-    block: '#a9855d', blockEdge: 'rgba(0,0,0,.5)',
-    tagBg: 'rgba(26,32,41,.95)', instBg: 'rgba(26,32,41,.82)', instEdge: 'rgba(190,205,230,.8)',
-    pointer: '#ff6b5e', ink: '#e8e6df', mute: '#aab4c3', blue: '#6a9bff', red: '#ff6b5e', green: '#63d6a8'
-  };
   var P = PAL_LIGHT;
-  function setPal() { P = document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT; }
+  function setPal() { P = window.isSchematic() ? window.schematicPalette(PAL_LIGHT) : PAL_LIGHT; }
   setPal();
   document.addEventListener('themechange', setPal);
+  document.addEventListener('viewmodechange', setPal);
 
   function mount(stage, lab) {
     stage.hidden = false;
@@ -82,17 +67,21 @@
       out: {}
     };
 
+    S.dynamometers = friction
+      ? [{name:'Тяга', read: () => S.pullForce}]
+      : [{name:'Пружина', read: () => Math.max(0, S.fSpring)}];
+
     var cam = { theta: 0, phi: 0.06, dist: 1.25, fov: 0.82, target: [0, 0.35, 0] };
     if (friction) {
-      cam.theta = -0.36; cam.phi = 0.17; cam.dist = 1.12; cam.target = [0, 0.10, 0];
+      cam.theta = -0.14; cam.phi = 0.17; cam.dist = 1.12; cam.target = [0, 0.10, 0];
     }
     var W = 800, H = 500, DPR = 1;
-    var COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
     function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, COARSE ? 1.5 : 2);
       W = view.clientWidth || 800;
       H = view.clientHeight || 500;
+      if(friction) cam.dist=Math.max(.79, H*.984/(W-48));
+      DPR = Scene.resolution(W, H);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       canvas.style.width = W + 'px';
@@ -125,52 +114,8 @@
       ];
     }
 
-    var BOX_FACES = [
-      { v: [0, 1, 2, 3], k: 0.55 },
-      { v: [4, 7, 6, 5], k: 1.12 },
-      { v: [0, 4, 5, 1], k: 0.9 },
-      { v: [2, 6, 7, 3], k: 1.0 },
-      { v: [3, 7, 4, 0], k: 0.78 },
-      { v: [1, 5, 6, 2], k: 0.68 }
-    ];
-
-    function facesCamera(face, verts) {
-      var a = project(verts[face.v[0]]), b = project(verts[face.v[1]]), c = project(verts[face.v[2]]);
-      return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0;
-    }
-
-    function pathPoly(pts) {
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.closePath();
-    }
-
-    function drawBox(cx, y0, cz, w, h, d, color, edge) {
-      var vs = boxVerts(cx, y0, cz, w, h, d);
-      BOX_FACES.forEach(function (face) {
-        if (!facesCamera(face, vs)) return;
-        var pts = face.v.map(function (i) { return project(vs[i]); });
-        pathPoly(pts);
-        ctx.fillStyle = shade(color, face.k);
-        ctx.fill();
-        ctx.strokeStyle = edge;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      });
-    }
-
-    function tag(text, x, y, color, align) {
-      ctx.font = '600 12px ui-monospace, Consolas, monospace';
-      var w = ctx.measureText(text).width + 14, x0 = align === 'right' ? x - w : x;
-      ctx.fillStyle = P.tagBg;
-      ctx.fillRect(x0, y - 11, w, 22);
-      ctx.strokeStyle = color; ctx.lineWidth = 1.2;
-      ctx.strokeRect(x0, y - 11, w, 22);
-      ctx.fillStyle = P.ink;
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      ctx.fillText(text, x0 + 7, y);
-    }
+    var labels = Scene.labels(ctx, function () { return P; });
+    var tag = labels.tag;
 
     function arrow(x1, y1, x2, y2, color) {
       var ang = Math.atan2(y2 - y1, x2 - x1);
@@ -182,18 +127,13 @@
       ctx.closePath(); ctx.fill();
     }
 
+    const B=Bench;
     function drawBackground() {
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, P.bgTop); g.addColorStop(1, P.bgBot);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
-      for (var i = -6; i <= 6; i++) {
-        var a = project([i * 0.1, -0.04, -0.3]), b = project([i * 0.1, -0.04, 0.3]);
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        var c = project([-0.6, -0.04, i * 0.05]), d = project([0.6, -0.04, i * 0.05]);
-        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
-      }
-      drawBox(0, -0.05, 0, 1.0, 0.05, 0.38, P.table, P.tableEdge);
+      B.background(ctx,W,H);
+      const ref=project([0,0,0]);
+      const w=Math.min(W*.88,ref.s*.99);
+      B.shadow(ctx,W*.51,ref.y+14,w*.64,23);
+      if(!friction) B.block(ctx,W*.5-w*.5,ref.y,w,14,'oak',9);
     }
 
     function springStateAt(x0, v0, t) {
@@ -252,7 +192,7 @@
         S.osc.t += dt;
         var st = springStateAt(S.osc.x0, S.osc.v0, S.osc.t);
         S.osc.x = st.x; S.osc.v = st.v;
-        if (Math.abs(S.osc.x) < 1e-7 && Math.abs(S.osc.v) < 1e-5) {
+        if (!S.osc.timer && Math.abs(S.osc.x)<.00004 && Math.abs(S.osc.v)<.0006) {
           S.osc.x = 0; S.osc.v = 0; S.osc.moving = false;
         }
       }
@@ -345,7 +285,7 @@
         S.blockAcc = clamp((nv - prev) / dts, -30, 30);
         S.blockMoving = Math.abs(nv) > 0.005;
         var fdir = nv >= 0 ? 1 : -1;
-        var targetForce = Math.min(5, Math.abs(S.totalMass * S.blockAcc + fdir * S.Ftr));
+        var targetForce = Math.abs(S.totalMass * S.blockAcc + fdir * S.Ftr);
         S.pullForce = S.pullForce * 0.65 + targetForce * 0.35;
         drag.lastX = nx;
         drag.lastTime = now;
@@ -356,7 +296,7 @@
     function endDrag(e) {
       if (!drag || e.pointerId !== drag.id) return;
       var now = performance.now();
-      var v = (now - drag.lastTime > 0.08) ? 0 : S.blockV;
+      var v = (now - drag.lastTime > 80) ? 0 : S.blockV;
       drag = null;
       S.blockDragging = false;
       S.blockV = v;
@@ -427,7 +367,7 @@
     function endSpringDrag(e) {
       if (!springDrag || e.pointerId !== springDrag.id) return;
       var now = performance.now();
-      var x = S.osc.x, v = (now - springDrag.lastTime > 0.08) ? 0 : S.osc.v;
+      var x = S.osc.x, v = (now - springDrag.lastTime > 80) ? 0 : S.osc.v;
       springDrag = null;
       S.osc.dragging = false;
       if (Math.abs(x) > 0.001 || Math.abs(v) > 0.01) {
@@ -465,10 +405,11 @@
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j].x, pts[j].y);
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = schem?'#ffffff':'#5262734f';
       ctx.lineWidth = springWidth + (schem ? 3.4 : 2.2);
       ctx.stroke();
-      ctx.strokeStyle = P.spring;
+      const mid=project([.02,topY,0]),R=mid.s*SPRING.radius;
+      ctx.strokeStyle = schem?P.spring:B.gradient(ctx,mid.x-R,0,mid.x+R,0,['#192332','#99a6b0','#495462','#111b29','#707c8b']);
       ctx.lineWidth = springWidth;
       ctx.stroke();
       ctx.restore();
@@ -500,7 +441,7 @@
     }
 
     function drawStopwatch() {
-      var bx = 22, by = 24, bw = 150, bh = 72;
+      var bx = 9, by = 10, bw = Math.min(140,W*.385), bh = 62;
       var t = S.osc.timerDone ? S.osc.measured : (S.osc.timer ? S.osc.timerT : 0);
       ctx.save();
       ctx.fillStyle = P.instBg;
@@ -510,29 +451,33 @@
       ctx.fillStyle = P.mute;
       ctx.font = '600 11px ui-monospace, Consolas, monospace';
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText('Секундомер · N = 10', bx + 9, by + 14);
+      ctx.fillText('Секундомер · N = 10', bx + 7, by + 12,bw-14);
       ctx.fillStyle = S.osc.timer ? P.green : P.ink;
       ctx.font = '700 23px ui-monospace, Consolas, monospace';
-      ctx.fillText(fmt(t, 2) + ' с', bx + 9, by + 41);
+      ctx.fillText(fmt(t, 2) + ' с', bx + 7, by + 33,bw-14);
       ctx.fillStyle = P.mute;
       ctx.font = '600 11px ui-monospace, Consolas, monospace';
       var cycles = (S.osc.timer || S.osc.timerDone) ? Math.min(10, Math.floor(t / springTd() + 1e-9)) : 0;
-      ctx.fillText(cycles + ' / 10 колебаний', bx + 9, by + 60);
+      ctx.fillText(cycles + ' / 10 колебаний', bx + 7, by + 52,bw-14);
       ctx.restore();
     }
 
     function drawSpringScene() {
-      drawBox(-0.28, 0, 0, 0.22, 0.02, 0.16, P.metalDark, P.metalEdge);
-      drawBox(-0.28, 0.02, 0, 0.018, 0.69, 0.018, P.metal, P.metalEdge);
-      drawBox(-0.13, 0.70, 0, 0.30, 0.012, 0.012, P.metal, P.metalEdge);
+      const foot=project([-.28,0,0]),arm=project([-.28,.70,0]),tip=project([.02,.70,0]);
+      B.block(ctx,foot.x-foot.s*.09,foot.y-9,foot.s*.18,9,'ink');
+      B.rod(ctx,foot.x,foot.y-9,arm.x,arm.y-8,10);
+      B.rod(ctx,arm.x-8,arm.y,tip.x+9,tip.y,8);
+      B.weight(ctx,arm.x,arm.y,16,12,'brass');
+      B.rod(ctx,tip.x,tip.y,tip.x,tip.y+7,4);
 
       var eq = SPRING.top - SPRING.len0 - S.ext;
       var disp = S.osc.x;
       var attach = eq - disp;
-      var wh = 0.055, ww = 0.060, wd = 0.060;
+      var wh = 0.055, ww = 0.060;
       drawSpringCoil(SPRING.top, attach);
-      drawBox(0.02, attach, 0, 0.012, 0.025, 0.012, P.metalDark, P.metalEdge);
-      drawBox(0.02, attach - wh, 0, ww, wh, wd, P.weight, P.weightEdge);
+      const center=project([.02,attach-wh/2,0]);
+      B.rod(ctx,center.x,center.y-wh*center.s*.65,center.x,center.y,5);
+      B.weight(ctx,center.x,center.y,Math.max(ww*center.s,22),wh*center.s,'brass');
 
       var a = project([-0.13, eq, 0.03]), b = project([0.11, eq, 0.03]);
       ctx.strokeStyle = P.mute; ctx.lineWidth = 1;
@@ -542,15 +487,15 @@
 
       function forcePx(f) { return Math.max(18, Math.min(170, 12 + Math.abs(f) * 18)); }
       var c = project([0.02, attach - wh / 2, 0]);
-      var lW = forcePx(S.fWeight), lS = forcePx(S.fSpring);
+      var lW = forcePx(S.fWeight), lS = forcePx(S.fSpring)*Math.sign(S.fSpring);
       arrow(c.x, c.y, c.x, c.y + lW, P.red);
       tag('mg = ' + fmt(S.fWeight, 2) + ' Н', c.x + 10, c.y + lW + 8, P.red);
       arrow(c.x, c.y, c.x, c.y - lS, P.blue);
-      tag('F_упр = ' + fmt(S.fSpring, 2) + ' Н', c.x + 10, c.y - lS - 8, P.blue);
+      tag('Упругость = ' + fmt(S.fSpring, 2) + ' Н', c.x + 10, c.y - lS - 8, P.blue);
       var wp = project([0.02, attach - wh, 0.04]);
-      tag(fmt(S.mass * 1000, 0) + ' г', wp.x + 12, wp.y + 18, P.mute);
-      tag('x = ' + fmt(disp * 1000, 1) + ' мм', wp.x + 12, wp.y + 40, P.mute);
-      if (Math.abs(S.osc.v) > 0.005) tag('v = ' + fmt(S.osc.v, 2) + ' м/с', wp.x + 12, wp.y + 62, P.mute);
+      tag(fmt(S.mass * 1000, 0) + ' г', wp.x - 20, wp.y + 5, P.mute, 'right');
+      tag('x = ' + fmt(disp * 1000, 1) + ' мм', wp.x - 20, wp.y + 29, P.mute, 'right');
+      if (Math.abs(S.osc.v) > 0.005) tag('v = ' + fmt(S.osc.v, 2) + ' м/с', wp.x - 20, wp.y + 53, P.mute, 'right');
 
       drawRuler((S.ext + disp) * 1000);
       drawStopwatch();
@@ -558,46 +503,55 @@
 
     function drawFrictionScene() {
       var surf = SURFACES[S.surface];
-      drawBox(0, 0.02, 0, 0.76, 0.02, 0.24, surf.color, P.tableEdge);
+      const from=project([-.38,.04,0]),to=project([.38,.04,0]);
+      ctx.save();
+      ctx.translate(from.x,from.y);
+      ctx.rotate(Math.atan2(to.y-from.y,to.x-from.x));
+      B.block(ctx,0,0,Math.hypot(to.x-from.x,to.y-from.y),17,S.surface==='wood'?'oak':S.surface==='plastic'?'steel':'ink',11);
+      ctx.restore();
 
-      var dims = blockDims(), bw = dims.w, bd = dims.d, bh = dims.h;
+      var dims = blockDims(), bw = dims.w, bh = dims.h;
       var bx = S.blockX;
       var by = 0.04;
-      drawBox(bx, by, 0, bw, bh, bd, P.block, P.blockEdge);
+      const base=project([bx,by,0]);
+      B.shadow(ctx,base.x+3,base.y-2,bw*base.s*.79,8,.52);
+      B.block(ctx,base.x-bw*base.s/2,base.y-bh*base.s,bw*base.s,bh*base.s,'steel',6);
+      if(!isSchematic()) B.box(ctx,base.x-bw*base.s/2,base.y-3,bw*base.s,3,1,'#975222');
 
       if (S.load > 0) {
-        var lw = Math.min(bw * 0.72, 0.08), ld = Math.min(bd * 0.72, 0.05), lh = 0.028;
-        drawBox(bx, by + bh, 0, lw, lh, ld, P.weight, P.weightEdge);
+        var lw = Math.min(bw * 0.72, 0.08), lh = 0.028;
+        B.weight(ctx,base.x,base.y-(bh+lh/2)*base.s-2,lw*base.s,lh*base.s,'brass');
         var lp = project([bx, by + bh + lh, 0]);
         tag('+' + fmt(S.load * 1000, 0) + ' г', lp.x + 10, lp.y - 8, P.mute);
       }
 
       var start = project([bx + bw / 2, by + bh * 0.62, 0]);
-      var end = project([0.33, 0.14, 0]);
+      var end = project([0.33, by+bh*.62, 0]);
       ctx.strokeStyle = P.mute; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); ctx.stroke();
-      drawBox(0.34, 0.07, 0, 0.055, 0.20, 0.035, P.metal, P.metalEdge);
+      B.weight(ctx,end.x,end.y,13,Math.max(24,H*.09),'steel');
 
       var center = project([bx, by + bh / 2, 0]);
-      var fpx = Math.max(24, Math.min(86, S.Ftr * 42));
-      arrow(center.x, center.y, center.x - fpx, center.y, P.red);
-      tag('F_тр = ' + fmt(S.Ftr, 2) + ' Н', center.x - fpx - 6, center.y - 28, P.red, 'right');
-      if (S.pullForce > 0.01) {
-        var ppx = Math.max(24, Math.min(94, S.pullForce * 42));
-        arrow(center.x, center.y, center.x + ppx, center.y, P.green);
-        tag('F_тяги = ' + fmt(S.pullForce, 2) + ' Н', center.x + ppx + 6, center.y - 28, P.green);
+      const direction=Math.sign(S.blockV)||1;
+      const px=force=>Math.max(20,Math.min(W*.18,force*45));
+      if(Math.abs(S.blockV)>.005){
+        const fx=center.x-direction*px(S.Ftr);
+        arrow(center.x,center.y,fx,center.y,P.red);
+        tag('Трение '+fmt(S.Ftr,2)+' Н',fx,center.y-44,P.red,direction>0?'right':'left');
+        tag('v = '+fmt(S.blockV,2)+' м/с',center.x-36,base.y+47,P.mute);
       }
-      if (Math.abs(S.blockV) > 0.005) tag('v = ' + fmt(S.blockV, 2) + ' м/с', center.x + 10, center.y + 32, P.mute);
-
-      var sp = project([0.18, 0.02, 0.12]);
-      tag(surf.name, sp.x, sp.y + 8, P.mute);
-      var areaP = project([bx, by + bh, 0.04]);
-      tag('S = ' + S.area + ' см²', areaP.x + 10, areaP.y + 18, P.mute);
+      if(S.pullForce>.01) {
+        const fx=center.x+direction*px(S.pullForce);
+        arrow(center.x,center.y,fx,center.y,P.green);
+        tag('Тяга '+fmt(S.pullForce,2)+' Н',fx,center.y-44,P.green,direction<0?'right':'left');
+      }
+      tag(surf.name,from.x,from.y+38,P.mute);
+      tag('S = '+S.area+' см²',base.x-30,base.y-bh*base.s-(S.load?47:22),P.mute);
       drawDynamometer();
     }
 
     function drawDynamometer() {
-      var dw = 56, dh = Math.min(H - 90, 250), dx = W - dw - 88, dy = 42;
+      var dw = 48, dh = Math.min(H*.32,150), dx = W - dw - 24, dy = 29;
       var top = dy + dh * 0.08, span = dh * 0.84, n = 50;
       ctx.save();
       ctx.fillStyle = P.instBg;
@@ -612,17 +566,26 @@
         ctx.beginPath(); ctx.moveTo(dx, y); ctx.lineTo(dx + len, y); ctx.stroke();
         if (i % 10 === 0) ctx.fillText(fmt(i * 0.1, 0), dx + 20, y);
       }
-      var F = Math.min(5, roundTo(S.pullForce, 0.1));
-      var py = top + span * F / 5;
+      const meter = Dynamometer.measure(S.pullForce);
+      var py = top + span * meter.index / n;
       ctx.strokeStyle = P.pointer; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(dx - 6, py); ctx.lineTo(dx + dw, py); ctx.stroke();
       ctx.fillStyle = P.ink;
-      ctx.fillText('Динамометр 5 Н', dx - 2, dy - 14);
-      ctx.fillText('F = ' + fmt(F, 1) + ' Н', dx, dy + dh + 14);
+      ctx.fillText('Динамометр 5 Н', dx - 24, dy - 13);
+      ctx.fillText(meter.label, dx, dy + dh + 14);
       ctx.restore();
     }
 
     S.draw = function () {
+      labels.start(W, H);
+      if (S.mode === 'spring') {
+        var box = springWeightBox();
+        labels.reserve(box.x0 - 4, box.y0 - 6, box.x1 - box.x0 + 8, box.y1 - box.y0 + 12);
+        labels.reserve(W - 90, 8, 90, H - 12);
+        labels.reserve(8, 8, Math.min(145,W*.39), 66);
+      } else {
+        labels.reserve(W - 105, 8, 104, H*.32+43);
+      }
       drawBackground();
       if (S.mode === 'spring') drawSpringScene();
       else drawFrictionScene();
@@ -652,12 +615,13 @@
     panelFriction += '<div class=sim-readout><span>Общая масса</span><b id=ro-mass></b></div>';
     panelFriction += '<div class=sim-readout><span>Сила давления N</span><b id=ro-n></b></div>';
     panelFriction += '<div class=sim-readout><span>Коэффициент μ</span><b id=ro-mu></b></div>';
-    panelFriction += '<div class=sim-readout><span>F_тр скольжения</span><b id=ro-ftr></b></div>';
-    panelFriction += '<div class=sim-readout><span>Динамометр F_тяги</span><b id=ro-pull></b></div>';
+    panelFriction += '<div class=sim-readout><span>Трение скольжения</span><b id=ro-ftr></b></div>';
+    panelFriction += '<div class=sim-readout hidden><span>Динамометр</span><b id=ro-pull></b></div>';
     panelFriction += '<div class=sim-readout><span>Скорость v</span><b id=ro-bv></b></div>';
     panelFriction += '<div class=sim-readout><span>Ускорение a</span><b id=ro-ba></b></div>';
     panelFriction += '<div class=sim-readout><span>Площадь грани</span><b id=ro-area></b></div>';
     panelFriction += `<div style='display:flex;gap:8px;margin-top:10px'><button type='button' class='sim-btn primary' id='ui-pull'>Протянуть равномерно</button></div>`;
+    panelFriction += '<button type="button" class="sim-btn" id="ui-reset">Сброс</button>';
     panelFriction += '<p class=exam-note>Тяни брусок мышью или пальцем равномерно: тогда показание динамометра равно силе трения. После отпускания брусок тормозит трением.</p>';
     panel.innerHTML = S.mode === 'spring' ? panelSpring : panelFriction;
 
@@ -710,6 +674,10 @@
         S.setNarrow(true);
         areaBtns.narrow.classList.add('primary'); areaBtns.wide.classList.remove('primary');
       });
+      q('ui-reset').onclick=function(){
+        S.blockX=-.24;S.blockV=S.blockAcc=S.pullForce=0;
+        S.autoPull=S.blockMoving=S.blockDragging=false;
+      };
       q('ui-pull').addEventListener('click', function () { pullBlock(); });
     }
 
@@ -737,19 +705,14 @@
         if (elN) elN.textContent = fmt(S.N, 1) + ' Н';
         if (elMu) elMu.textContent = fmt(S.mu, 2);
         if (elFtr) elFtr.textContent = fmt(S.Ftr, 2) + ' Н';
-        if (elPull) elPull.textContent = fmt(S.pullForce, 2) + ' Н';
+        if (elPull) elPull.textContent = Dynamometer.measure(S.pullForce).label;
         if (elBV) elBV.textContent = fmt(S.blockV, 2) + ' м/с';
         if (elBA) elBA.textContent = fmt(S.blockAcc, 2) + ' м/с²';
         if (elArea) elArea.textContent = S.area + ' см²';
       }
     };
 
-    var last = performance.now();
-    function frame(now) {
-      requestAnimationFrame(frame);
-      var dt = Math.min((now - last) / 1000, 0.2);
-      last = now;
-      if (document.hidden) return;
+    Scene.run(view, function (dt) {
       if (S.mode === 'spring') springStep(dt);
       if (S.mode === 'friction') {
         if (S.autoPull) {
@@ -762,9 +725,10 @@
         } else if (S.blockMoving && !S.blockDragging) {
           var dir = S.blockV >= 0 ? 1 : -1;
           S.blockAcc = -dir * S.mu * G;
-          S.blockV += S.blockAcc * dt;
-          if ((dir > 0 && S.blockV < 0) || (dir < 0 && S.blockV > 0)) S.blockV = 0;
-          S.blockX += S.blockV * dt;
+          // После отпускания трение равномерно тормозит брусок до v = 0.
+          const step=Math.min(dt,Math.abs(S.blockV/S.blockAcc));
+          S.blockX+=S.blockV*step+.5*S.blockAcc*step*step;
+          S.blockV+=S.blockAcc*step;
           S.pullForce = 0;
           if (S.blockX <= -0.30 || S.blockX >= 0.18) {
             S.blockX = clamp(S.blockX, -0.30, 0.18);
@@ -775,8 +739,8 @@
       }
       S.updatePanel();
       S.draw();
-    }
-    requestAnimationFrame(frame);
+      return S.osc.moving || S.osc.timer || S.autoPull || (S.blockMoving && !S.blockDragging);
+    });
     return S;
   }
 

@@ -17,19 +17,10 @@
     tagBg: 'rgba(255,255,255,.95)', instBg: 'rgba(255,255,255,.84)', instEdge: 'rgba(40,52,75,.78)',
     pointer: '#d8453b', ink: '#1a2230', mute: '#4d5d73', blue: '#2f6bd8', red: '#d8453b', green: '#1f8a63'
   };
-  var PAL_DARK = {
-    bgTop: '#1d2430', bgBot: '#141922', grid: 'rgba(150,165,190,.13)',
-    table: '#66513d', tableEdge: 'rgba(230,220,205,.25)',
-    metal: '#6d7888', metalDark: '#424d5d', metalEdge: 'rgba(220,230,245,.25)',
-    wood: '#805e3d', woodEdge: 'rgba(0,0,0,.5)', block: '#a9855d',
-    rope: '#b9a58d', weight: '#596678', weightEdge: 'rgba(0,0,0,.55)',
-    tagBg: 'rgba(26,32,41,.95)', instBg: 'rgba(26,32,41,.84)', instEdge: 'rgba(190,205,230,.8)',
-    pointer: '#ff6b5e', ink: '#e8e6df', mute: '#aab4c3', blue: '#6a9bff', red: '#ff6b5e', green: '#63d6a8'
-  };
   var P = PAL_LIGHT;
   function setPal() {
     P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
-      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+      PAL_LIGHT;
   }
   setPal();
   document.addEventListener('themechange', setPal);
@@ -75,9 +66,9 @@
 
     var W = 800, H = 420, DPR = 1, scale = 330, groundY = 388;
     function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = view.clientWidth || 800;
       H = view.clientHeight || 420;
+      DPR = Scene.resolution(W, H);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       canvas.style.width = W + 'px';
@@ -98,8 +89,10 @@
       var d;
       if (mode === 'lever') {
         var L = S.lever;
-        L.F1 = roundTo(L.mL * G, DYN_DIV);
-        L.F2 = roundTo(L.mR * G, DYN_DIV);
+        L.leftForce = L.mL * G;
+        L.rightForce = L.mR * G;
+        L.F1 = roundTo(L.leftForce, DYN_DIV);
+        L.F2 = roundTo(L.rightForce, DYN_DIV);
         L.M1 = L.F1 * L.l1;
         L.M2 = L.F2 * L.l2;
         L.balanced = Math.abs(L.M2 - L.M1) <= 0.035;
@@ -108,21 +101,25 @@
       } else if (mode === 'fixed') {
         var Fp = S.pulley;
         Fp.h = clamp(Fp.travel, 0, 0.30);
-        Fp.F = roundTo(Fp.mass * G * 1.04, DYN_DIV);
+        Fp.tension = Fp.mass * G * 1.04;
+        Fp.F = roundTo(Fp.tension, DYN_DIV);
         Fp.A = Fp.F * Fp.h;
         d = { mode: mode, mass: Fp.mass, P: Fp.mass * G, F: Fp.F, h: Fp.h, A: Fp.A };
       } else if (mode === 'movable') {
         var Mv = S.pulley;
         Mv.s = clamp(Mv.travel, 0, 0.60);
         Mv.h = Mv.s / 2;
-        Mv.F = roundTo(Mv.mass * G / 2, DYN_DIV);
+        Mv.tension = Mv.mass * G / 2;
+        Mv.F = roundTo(Mv.tension, DYN_DIV);
         Mv.A = Mv.F * Mv.s;
         d = { mode: mode, mass: Mv.mass, P: Mv.mass * G, F: Mv.F, s: Mv.s, h: Mv.h, A: Mv.A };
       } else {
         var I = S.incline;
-        I.P = roundTo(I.mass * G, DYN_DIV);
-        var a = Math.atan2(I.h, I.l);
-        I.F = roundTo(I.P * (Math.sin(a) + 0.20 * Math.cos(a)), DYN_DIV);
+        I.weight = I.mass * G;
+        I.P = roundTo(I.weight, DYN_DIV);
+        var a = Math.asin(I.h/I.l);
+        I.pull = I.weight * (Math.sin(a) + 0.20 * Math.cos(a));
+        I.F = roundTo(I.pull, DYN_DIV);
         I.Ap = I.P * I.h;
         I.Az = I.F * I.l;
         I.eta = I.Ap / I.Az * 100;
@@ -132,12 +129,31 @@
       return d;
     }
 
+    // Силы на плечах и на наклонной плоскости снимают поочерёдно.
+    S.dynamometers = mode === 'lever' ? [
+      {symbol:'F₁', name:'Левый груз', read: () => S.lever.leftForce},
+      {symbol:'F₂', name:'Правый груз', read: () => S.lever.rightForce, selected:true}
+    ] : mode === 'incline' ? [
+      {symbol:'P', name:'Вес бруска', read: () => S.incline.weight},
+      {symbol:'F', name:'Сила тяги', read: () => S.incline.pull, selected:true}
+    ] : [{name:'Тяга нити', read: () => S.pulley.tension}];
+
     S.measure = function () { sync(); return Object.assign({}, S.data); };
     S.setLeverMass = function (side, m) { S.lever[side === 'left' ? 'mL' : 'mR'] = clamp(m, 0.1, 0.3); sync(); };
     S.setPulleyMass = function (m) { S.pulley.mass = clamp(m, 0.1, 0.4); sync(); };
     S.setPulleyTravel = function (v) { S.pulley.travel = clamp(v, 0, mode === 'fixed' ? 0.30 : 0.60); sync(); };
     S.setInclineTravel = function (v) { S.incline.travel = clamp(v, 0, 1); sync(); };
+    // Равномерная тяга с плавным началом и остановкой.
+    let motion=null;
+    function moveTo(end) {
+      const part=mode==='incline'?S.incline:S.pulley;
+      const start=part.travel;
+      motion={part,start,end,time:0,duration:.32+.9*Math.abs(start-end)};
+      const pause=stage.querySelector('#ui-pause');
+      if(pause?.getAttribute('aria-pressed')==='true') pause.click();
+    }
     S.reset = function () {
+      motion=null;
       if (mode === 'lever') { S.lever.mL = 0.2; S.lever.mR = 0.2; S.lever.l1 = 0.20; S.lever.l2 = 0.30; }
       else if (mode === 'incline') S.incline.travel = 0;
       else S.pulley.travel = 0;
@@ -145,20 +161,8 @@
     };
     sync();
 
-    function tag(text, x, y, color, align) {
-      ctx.font = '600 11px ui-monospace, Consolas, monospace';
-      var w = ctx.measureText(text).width + 12;
-      var x0 = align === 'right' ? x - w : x;
-      ctx.fillStyle = P.tagBg;
-      ctx.fillRect(x0, y - 10, w, 20);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(x0, y - 10, w, 20);
-      ctx.fillStyle = P.ink;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, x0 + 6, y);
-    }
+    var labels = Scene.labels(ctx, function () { return P; });
+    var tag = labels.tag;
 
     function arrow(x1, y1, x2, y2, color) {
       var a = Math.atan2(y2 - y1, x2 - x1);
@@ -177,56 +181,26 @@
       ctx.fill();
     }
 
+    const B=Bench;
     function drawBackground() {
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, P.bgTop);
-      g.addColorStop(1, P.bgBot);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = P.grid;
-      ctx.lineWidth = 1;
-      for (var i = -5; i <= 5; i++) {
-        var x = sx(i * 0.1);
-        ctx.beginPath();
-        ctx.moveTo(x, sy(0.02));
-        ctx.lineTo(x, sy(0.82));
-        ctx.stroke();
-      }
-      for (var j = 0; j <= 8; j++) {
-        var y = sy(j * 0.1);
-        ctx.beginPath();
-        ctx.moveTo(sx(-0.55), y);
-        ctx.lineTo(sx(0.55), y);
-        ctx.stroke();
-      }
-      ctx.fillStyle = P.table;
-      ctx.strokeStyle = P.tableEdge;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(sx(-0.55), sy(0), px(1.10), Math.max(18, px(0.055)), 8);
-      ctx.fill();
-      ctx.stroke();
+      B.background(ctx,W,H);
+      B.shadow(ctx,sx(.02),sy(-.03),px(.68),px(.07));
+      B.block(ctx,sx(-.55),sy(0),px(1.1),Math.min(17,px(.046)),'oak',7);
     }
 
     function drawStand(x, topY, baseW) {
-      var bx = sx(x);
-      ctx.strokeStyle = P.metalDark;
-      ctx.lineWidth = Math.max(5, px(0.015));
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(bx, sy(0.03));
-      ctx.lineTo(bx, sy(topY));
-      ctx.stroke();
-      ctx.fillStyle = P.metalDark;
-      ctx.fillRect(bx - px(baseW || 0.16) / 2, sy(0.055), px(baseW || 0.16), Math.max(7, px(0.018)));
+      const bx=sx(x),w=px(baseW);
+      B.rod(ctx,bx,sy(.025),bx,sy(topY),Math.max(9,px(.026)));
+      B.block(ctx,bx-w/2,sy(.025),w,px(.025),'ink',5);
+      B.weight(ctx,bx,sy(.04),Math.max(16,px(.045)),px(.023));
     }
 
     function leverY(x) { return 0.55 - Math.tan(S.lever.angle) * x; }
     function leverWeight(side) {
       var L = S.lever;
       var x = side === 'left' ? -L.l1 : L.l2;
-      var bx = px(0.068);
-      var cy = sy(leverY(x)) + Math.max(34, px(0.095));
+      var bx = Math.max(26,px(0.078));
+      var cy = sy(leverY(x)) + Math.max(47, px(0.135));
       return { x: x, cx: sx(x), cy: cy, box: bx, side: side };
     }
 
@@ -241,16 +215,12 @@
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = P.metal;
-      ctx.lineWidth = Math.max(10, px(0.028));
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(left, sy(leverY(-0.45)));
-      ctx.lineTo(right, sy(leverY(0.45)));
-      ctx.stroke();
-      ctx.strokeStyle = P.metalEdge;
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      ctx.save();
+      ctx.translate(sx(0),sy(.55));
+      ctx.rotate(S.lever.angle);
+      B.block(ctx,-px(.45),-8,px(.9),16,'oak',4);
+      ctx.restore();
+      B.ball(ctx,sx(0),sy(.55),7);
 
       ctx.strokeStyle = P.mute;
       ctx.lineWidth = 1;
@@ -284,25 +254,15 @@
         ctx.lineWidth = 2.5;
         ctx.stroke();
         ctx.restore();
-        ctx.fillStyle = side === 'left' ? P.weight : P.block;
-        ctx.strokeStyle = P.weightEdge;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(w.cx - w.box / 2, w.cy - w.box / 2, w.box, w.box, 5);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = P.ink;
-        ctx.font = '700 10px ui-monospace, Consolas, monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(fmt((side === 'left' ? S.lever.mL : S.lever.mR) * 1000, 0) + ' г', w.cx, w.cy);
+        B.weight(ctx,w.cx,w.cy,w.box*1.14,w.box,side==='left'?'steel':'brass',
+          fmt((side==='left'?S.lever.mL:S.lever.mR)*1000,0)+' г');
         var force = side === 'left' ? S.lever.F1 : S.lever.F2;
         arrow(w.cx, w.cy + w.box / 2 + 4, w.cx, w.cy + w.box / 2 + Math.max(22, px(0.055)), P.red);
         tag('F' + (side === 'left' ? '₁' : '₂') + ' = ' + fmt(force, 1) + ' Н', w.cx + 8, w.cy + w.box / 2 + 16, P.red);
       });
 
       var L = S.lever;
-      tag('l₁ = ' + fmt(L.l1, 2) + ' м', sx(-L.l1 / 2), sy(leverY(-L.l1 / 2)) - 22, P.mute);
+      tag('l₁ = ' + fmt(L.l1, 2) + ' м', sx(-L.l1 / 2), sy(leverY(-L.l1 / 2)) - 22, P.mute, 'right');
       tag('l₂ = ' + fmt(L.l2, 2) + ' м', sx(L.l2 / 2), sy(leverY(L.l2 / 2)) - 22, P.mute);
       tag(L.balanced ? 'равновесие' : 'моменты не равны', sx(-0.33), sy(0.79), L.balanced ? P.green : P.pointer);
     }
@@ -320,23 +280,22 @@
       var h = p.s / 2;
       return {
         supportX: -0.42, top: 0.82, cx: -0.08, cy: 0.37 + h, r: 0.074,
-        redirectX: 0.20, redirectY: 0.73, redirectR: 0.035,
-        handleX: 0.235, handleY: 0.64 - p.s
+        redirectX: 0.029, redirectY: 0.73, redirectR: 0.035,
+        handleX: 0.064, handleY: 0.64 - p.s
       };
     }
 
     function drawPulleyWheel(x, y, r) {
-      ctx.fillStyle = P.metal;
-      ctx.strokeStyle = P.metalEdge;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(sx(x), sy(y), px(r), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = P.metalDark;
-      ctx.beginPath();
-      ctx.arc(sx(x), sy(y), Math.max(3, px(r * 0.24)), 0, Math.PI * 2);
-      ctx.fill();
+      const X=sx(x),Y=sy(y),R=px(r),angle=(mode==='movable'&&x<0?-S.pulley.h:S.pulley.travel)/r;
+      const steel=B.gradient(ctx,X-R,Y-R,X+R,Y+R,B.rgb.steel);
+      B.oval(ctx,X+2,Y+2,R,R,isSchematic()?'#eee':'#354351',P.ink);
+      B.oval(ctx,X,Y,R*.94,R*.94,isSchematic()?'white':steel,P.ink);
+      B.oval(ctx,X,Y,R*.69,R*.69,isSchematic()?'white':'#5a6876',P.ink);
+      for(let i=0;i<5;i++){
+        const a=angle+i*2*Math.PI/5;
+        B.rod(ctx,X,Y,X+R*.68*Math.cos(a),Y+R*.68*Math.sin(a),Math.max(1,R*.2));
+      }
+      B.ball(ctx,X,Y,Math.max(3,R*.23));
     }
 
     function drawRopeLine(x1, y1, x2, y2) {
@@ -387,18 +346,8 @@
 
     function drawWeightAt(x, y, mass, size) {
       var b = Math.max(20, px(size || 0.065));
-      ctx.fillStyle = P.weight;
-      ctx.strokeStyle = P.weightEdge;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(sx(x) - b / 2, sy(y) - b / 2, b, b, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = P.ink;
-      ctx.font = '700 10px ui-monospace, Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(fmt(mass * 1000, 0) + ' г', sx(x), sy(y));
+      b=Math.max(b,26);
+      B.weight(ctx,sx(x),sy(y),b*1.15,b,'brass',fmt(mass*1000,0)+' г');
       return b;
     }
 
@@ -416,12 +365,9 @@
 
     function drawPulley() {
       drawStand(-0.40, 0.82, 0.22);
-      ctx.strokeStyle = P.metalDark;
-      ctx.lineWidth = Math.max(5, px(0.014));
-      ctx.beginPath();
-      ctx.moveTo(sx(-0.40), sy(0.82));
-      ctx.lineTo(sx(0.27), sy(0.82));
-      ctx.stroke();
+      B.rod(ctx,sx(-.42),sy(.82),sx(.27),sy(.82),9);
+      B.weight(ctx,sx(-.4),sy(.82),16,12,'brass');
+      if(mode==='fixed') B.rod(ctx,sx(0),sy(.82),sx(0),sy(.65),7);
 
       if (mode === 'fixed') {
         var g = fixedPulleyGeom();
@@ -443,34 +389,38 @@
         tag('h = ' + fmt(S.pulley.h, 2) + ' м', sx(g.loadX), sy(0.17) + 19, P.mute);
       } else {
         var gm = movablePulleyGeom();
+        B.rod(ctx,sx(gm.redirectX),sy(gm.top),sx(gm.redirectX),sy(gm.redirectY),7);
         drawRopeLine(gm.cx - gm.r, 0.82, gm.cx - gm.r, gm.cy);
         drawRopeArc(gm.cx, gm.cy, gm.r, 0, Math.PI);
         drawRopeLine(gm.cx + gm.r, gm.cy, gm.redirectX - gm.redirectR, gm.redirectY);
         drawRopeArc(gm.redirectX, gm.redirectY, gm.redirectR, Math.PI, Math.PI * 2);
         drawRopeLine(gm.redirectX + gm.redirectR, gm.redirectY, gm.handleX, gm.handleY + 0.025);
+        drawRopeLine(gm.cx,gm.cy,gm.cx,gm.cy-.16);
         drawPulleyWheel(gm.cx, gm.cy, gm.r);
         drawPulleyWheel(gm.redirectX, gm.redirectY, 0.035);
         var wb2 = drawWeightAt(gm.cx, gm.cy - 0.16, S.pulley.mass, 0.070);
         arrow(sx(gm.cx), sy(gm.cy - 0.16) + wb2 / 2 + 3, sx(gm.cx), sy(gm.cy - 0.16) + wb2 / 2 + 25, P.red);
         tag('P = ' + fmt(S.pulley.mass * G, 1) + ' Н', sx(gm.cx) + 7, sy(gm.cy - 0.16) + wb2 / 2 + 18, P.red);
         drawHandle(gm.handleX, gm.handleY, 'F = ' + fmt(S.pulley.F, 1) + ' Н');
-        tag('s = ' + fmt(S.pulley.s, 2) + ' м', sx(gm.handleX) - 8, sy(gm.handleY) - 21, P.mute, 'right');
-        tag('h = ' + fmt(S.pulley.s / 2, 2) + ' м', sx(-0.32), sy(0.18), P.mute);
+        tag('s = ' + fmt(S.pulley.s, 2) + ' м', sx(gm.handleX) + 18, sy(gm.handleY) - 28, P.mute);
+        tag('h = ' + fmt(S.pulley.s / 2, 2) + ' м', sx(gm.cx)-px(gm.r)-6, sy(gm.cy-.16), P.mute, 'right');
       }
     }
 
     function inclineGeom() {
       var I = S.incline, t = I.travel;
+      const run=Math.sqrt(I.l*I.l-I.h*I.h);
       return {
-        ax: -0.45, ay: 0, bx: 0.35, by: 0, cx: 0.35, cy: I.h,
-        x: -0.45 + 0.80 * t, y: t * I.h + 0.045,
-        angle: Math.atan2(I.h, I.l)
+        ax: -0.45, ay: 0, bx: run-.45, by: 0, cx: run-.45, cy: I.h,
+        x: -0.45 + run * t, y: t * I.h + 0.045,
+        angle: Math.asin(I.h/I.l)
       };
     }
 
     function drawIncline() {
       var I = S.incline, q = inclineGeom();
-      ctx.fillStyle = P.wood;
+      B.poly(ctx,[[sx(q.cx),sy(q.cy)],[sx(q.cx)+14,sy(q.cy)-7],[sx(q.cx)+14,sy(0)-7],[sx(q.cx),sy(0)]],isSchematic()?'white':'#774b29',P.woodEdge);
+      ctx.fillStyle = isSchematic() ? P.wood : B.gradient(ctx,0,sy(q.cy),0,sy(0),B.rgb.oak);
       ctx.strokeStyle = P.woodEdge;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -491,13 +441,7 @@
       ctx.save();
       ctx.translate(sx(q.x), sy(q.y));
       ctx.rotate(-q.angle);
-      ctx.fillStyle = P.block;
-      ctx.strokeStyle = P.weightEdge;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 4);
-      ctx.fill();
-      ctx.stroke();
+      B.block(ctx,-bw/2,-bh/2,bw,bh,'steel',5);
       ctx.restore();
 
       var fx1 = sx(q.x), fy1 = sy(q.y);
@@ -529,6 +473,7 @@
     }
 
     S.draw = function () {
+      labels.start(W, H);
       drawBackground();
       if (mode === 'lever') drawLever();
       else if (mode === 'incline') drawIncline();
@@ -562,6 +507,7 @@
     canvas.addEventListener('pointerdown', function (e) {
       var hit = hitTest(e);
       if (!hit) return;
+      motion=null;
       var p = localPoint(e);
       drag = { id: e.pointerId, hit: hit, x: p.x, y: p.y };
       if (hit.kind === 'lever') drag.start = hit.side === 'left' ? S.lever.l1 : S.lever.l2;
@@ -584,7 +530,7 @@
       } else if (drag.hit.kind === 'pulley') {
         S.setPulleyTravel(drag.start + dy);
       } else {
-        S.setInclineTravel(drag.start + dx / 0.80);
+        S.setInclineTravel(drag.start + dx / (inclineGeom().cx+.45));
       }
       sync();
       e.preventDefault();
@@ -681,7 +627,7 @@
       var travels = mode === 'fixed' ? [0.10, 0.20, 0.30] : [0.20, 0.40, 0.50];
       travels.forEach(function (v) {
         travelBtns[v] = button(travelBox, fmt(v, 2) + ' м', false, function () {
-          S.setPulleyTravel(v);
+          moveTo(v);
           Object.keys(travelBtns).forEach(function (k) { travelBtns[k].classList.toggle('primary', Math.abs(parseFloat(k) - v) < 1e-9); });
         });
       });
@@ -694,8 +640,8 @@
 
     if (mode === 'incline') {
       var actionBox = q('ui-incline-actions');
-      var bottomBtn = button(actionBox, 'К основанию', false, function () { S.setInclineTravel(0); });
-      var topBtn = button(actionBox, 'Наверх', true, function () { S.setInclineTravel(1); });
+      var bottomBtn = button(actionBox, 'К основанию', false, function () { moveTo(0); });
+      var topBtn = button(actionBox, 'Наверх', true, function () { moveTo(1); });
       var resetBtn = button(actionBox, 'Сброс', false, function () { S.reset(); });
       bottomBtn.id = 'ui-bottom';
       topBtn.id = 'ui-top';
@@ -742,17 +688,23 @@
     };
 
     S.updatePanel();
-    var last = performance.now();
-    function frame(now) {
-      requestAnimationFrame(frame);
-      var dt = Math.min((now - last) / 1000, 0.2);
-      last = now;
-      if (document.hidden) return;
-      if (mode === 'lever' && !drag) S.lever.angle += (S.lever.target - S.lever.angle) * Math.min(1, dt * 9);
+    Scene.run(view, function (dt) {
+      if(motion && !drag) {
+        motion.time+=dt;
+        const t=Math.min(1,motion.time/motion.duration);
+        motion.part.travel=motion.start+(motion.end-motion.start)*t*t*(3-2*t);
+        if(t===1){motion.part.travel=motion.end;motion=null;}
+      }
+      if (mode === 'lever' && !drag) {
+        const L=S.lever;
+        L.speed=(L.speed || 0) + ((L.target-L.angle)*94-12*(L.speed||0))*dt;
+        L.angle+=L.speed*dt;
+        if(Math.abs(L.target-L.angle)<.0001 && Math.abs(L.speed)<.001) {L.angle=L.target;L.speed=0;}
+      }
       S.updatePanel();
       S.draw();
-    }
-    requestAnimationFrame(frame);
+      return !!motion || mode === 'lever' && !drag && (S.lever.angle!==S.lever.target || !!S.lever.speed);
+    });
     return S;
   }
 

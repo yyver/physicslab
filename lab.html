@@ -8,35 +8,41 @@
   <script src="assets/js/theme.js"></script>
   <script src="assets/js/view-mode.js"></script>
   <script src="assets/js/schematic.js"></script>
-  <script src='assets/js/sim-kit2-3d.js'></script>
-  <script src='assets/js/self-kit2.js'></script>
-  <script src='assets/js/sim-kit6-3d.js'></script>
-  <script src='assets/js/self-kit6.js'></script>
-  <script src='assets/js/sim-kit3-3d.js'></script>
-  <script src='assets/js/self-kit3.js'></script>
-  <script src='assets/js/sim-kit4-3d.js'></script>
-  <script src='assets/js/self-kit4.js'></script>
-  <script src='assets/js/sim-kit5-3d.js'></script>
-  <script src='assets/js/self-kit5.js'></script>
-  <script src='assets/js/sim-kit7-3d.js'></script>
-  <script src='assets/js/self-kit7.js'></script>
+  <script src="assets/js/scene.js"></script>
+  <script src="assets/js/bench.js"></script>
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-
   <header class="site-header">
-    <a class="brand" href="index.html">
-      <span class="brand-mark" aria-hidden="true">Φ</span>
-      <span class="brand-text">Физика · ОГЭ<small>лабораторный практикум</small></span>
-    </a>
-    <nav class="site-nav">
-      <a href="index.html#labs">Работы</a>
-      <a href="index.html#kits">Комплекты</a>
-      <a href="index.html#about">О проекте</a>
-    </nav>
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html">
+        <svg viewBox="0 0 42 42" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="2.25" fill="none" transform="rotate(-30 21 21)">
+            <ellipse cx="21" cy="21" rx="20" ry="7.5"/>
+            <ellipse cx="21" cy="21" rx="20" ry="7.5" transform="rotate(60 21 21)"/>
+            <ellipse cx="21" cy="21" rx="20" ry="7.5" transform="rotate(120 21 21)"/>
+          </g>
+          <circle fill="currentColor" cx="21" cy="21" r="3.3"/>
+        </svg>
+        <span>Физика <strong>ОГЭ</strong></span>
+      </a>
+      <nav class="site-nav" id="nav" aria-label="Разделы сайта">
+        <a href="index.html#labs">Практикум</a>
+        <a href="index.html#kits">Комплекты</a>
+      </nav>
+      <div class="header-tools">
+        <a href="index.html#favorites" id="favorites" aria-label="Избранное">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/></svg>
+          <span>Избранное</span>
+        </a>
+        <button id="theme-toggle" class="icon-button" aria-label="Переключить тему"></button>
+        <button id="menu-toggle" class="icon-button" aria-label="Меню" aria-controls="nav" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </div>
   </header>
 
-  <main class="lab-page">
+  <main class="wrap lab-page">
     <nav class="breadcrumb" aria-label="Навигация">
       <a href="index.html">Каталог</a>
       <span aria-hidden="true">/</span>
@@ -50,8 +56,16 @@
         <p class="lab-goal" id="lab-goal"></p>
       </header>
 
-      <div class="formula-big" id="lab-formula" aria-label="Расчётная формула"></div>
-
+      <div class="workbar">
+        <div class="formula-big" id="lab-formula" aria-label="Расчётная формула"></div>
+        <div id="view-controls" role="group" aria-label="Вид установки">
+          <button type="button" id="view-live">Приборы</button>
+          <button type="button" id="view-toggle">Схема</button>
+        </div>
+        <button id="expand" class="icon-button" type="button" title="Развернуть установку" aria-label="Развернуть установку" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+        </button>
+      </div>
       <section class="sim-stage" id="sim-stage" hidden aria-label="Интерактивная модель установки"></section>
 
       <section class="panel self-work" id="self-work" hidden aria-label="Самостоятельная работа"></section>
@@ -89,12 +103,7 @@
             <div class="fact"><span>Баллы</span><b>3 первичных</b></div>
           </section>
 
-          <section class="sim-slot" id="sim-slot">
-            <span class="sim-label">Интерактивная модель</span>
-            <b>Установка в разработке</b>
-            <p>Здесь появится сцена с приборами: их можно будет перетаскивать, снимать показания
-              и записывать измерения в таблицу с погрешностями.</p>
-          </section>
+          <p id="sim-slot" role="status" hidden></p>
 
           <a class="back-link" href="index.html#labs">← Вернуться к каталогу</a>
         </aside>
@@ -110,15 +119,7 @@
     </section>
   </main>
 
-  <footer class="site-footer">
-    <span>Учебный проект по физике · 2026</span>
-    <span class="footer-sep">·</span>
-    <span>По материалам ФИПИ и перечню комплектов «ГИА-лаборатория»</span>
-  </footer>
-
   <script src="assets/js/data.js"></script>
-  <script src="assets/js/sim-kit1-3d.js"></script>
-  <script src="assets/js/self-kit1.js"></script>
   <script src="assets/js/lab.js"></script>
 </body>
 </html>

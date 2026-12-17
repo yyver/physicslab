@@ -1,41 +1,24 @@
-/* Переключатель «Интерактив / Схема». */
-
+/* Один и тот же опыт можно наблюдать с приборами или в виде схемы. */
 (function () {
   'use strict';
-
-  var KEY = 'view-mode';
-  var root = document.documentElement;
-  function stored() {
-    try { return localStorage.getItem(KEY); } catch (e) { return null; }
-  }
-  function save(v) {
-    try { localStorage.setItem(KEY, v); } catch (e) {}
-  }
-  function current() { return stored() === 'schematic' ? 'schematic' : 'interactive'; }
   function apply(mode) {
-    root.setAttribute('data-view', mode);
-    var b = document.getElementById('view-toggle');
-    if (b) {
-      b.textContent = mode === 'schematic' ? 'Интерактив' : 'Схема';
-      b.title = mode === 'schematic' ? 'Вернуться к интерактивной сцене' : 'Показать схему на белом листе';
-      b.setAttribute('aria-pressed', mode === 'schematic' ? 'true' : 'false');
+    document.documentElement.dataset.view=mode;
+    for(const id of ['view-live','view-toggle']) {
+      const button=document.getElementById(id);
+      if(button) button.setAttribute('aria-pressed', (id==='view-toggle')===(mode==='schematic'));
     }
-    document.dispatchEvent(new CustomEvent('viewmodechange', { detail: mode }));
+    document.dispatchEvent(new CustomEvent('viewmodechange', {detail:mode}));
   }
-  apply(current());
-  document.addEventListener('DOMContentLoaded', function () {
-    var nav = document.querySelector('.site-nav');
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.id = 'view-toggle';
-    b.className = 'theme-toggle view-toggle';
-    b.setAttribute('aria-label', 'Переключить интерактив и схему');
-    (nav || document.body).appendChild(b);
-    b.addEventListener('click', function () {
-      var next = root.getAttribute('data-view') === 'schematic' ? 'interactive' : 'schematic';
-      save(next);
-      apply(next);
-    });
-    apply(root.getAttribute('data-view'));
+  let mode='interactive';
+  try { if(localStorage.getItem('view-mode')==='schematic') mode='schematic'; } catch {}
+  apply(mode);
+  document.addEventListener('DOMContentLoaded',()=>{
+    document.getElementById('view-controls').onclick=e=>{
+      if(!e.target.matches('button')) return;
+      mode=e.target.id==='view-toggle'?'schematic':'interactive';
+      try { localStorage.setItem('view-mode',mode); } catch {}
+      apply(mode);
+    };
+    apply(mode);
   });
 })();

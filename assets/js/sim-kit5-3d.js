@@ -19,17 +19,10 @@
     ink: '#17202c', mute: '#5b6675', tagBg: 'rgba(255,255,255,.94)', instBg: 'rgba(255,255,255,.84)',
     pointer: '#d8453b', green: '#1f8a63', warn: '#c35a17', axis: 'rgba(80,95,115,.35)'
   };
-  var PAL_DARK = {
-    bgTop: '#1d2430', bgBot: '#141922', grid: 'rgba(150,165,190,.13)',
-    wood: '#80613f', woodEdge: 'rgba(0,0,0,.5)', metal: '#8b98aa', metalEdge: 'rgba(220,230,245,.22)',
-    block: '#a9855d', blockEdge: 'rgba(0,0,0,.5)', string: '#d3c2aa', bob: '#9aa7b8',
-    ink: '#e8e6df', mute: '#aab4c3', tagBg: 'rgba(26,32,41,.95)', instBg: 'rgba(26,32,41,.84)',
-    pointer: '#ff6b5e', green: '#63d6a8', warn: '#ffb066', axis: 'rgba(190,205,225,.28)'
-  };
   var P = PAL_LIGHT;
   function setPal() {
     P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
-      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+      PAL_LIGHT;
   }
   setPal();
   document.addEventListener('themechange', setPal);
@@ -57,9 +50,9 @@
 
     var W = 800, H = 420, DPR = 1;
     function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = view.clientWidth || 800;
       H = view.clientHeight || 420;
+      DPR = Scene.resolution(W, H);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       canvas.style.width = W + 'px';
@@ -71,7 +64,7 @@
     else window.addEventListener('resize', resize);
 
     function trackPoint(u) {
-      var a = { x: W * 0.13, y: H * 0.28 }, b = { x: W * 0.87, y: H * 0.68 };
+      var a = { x: W * 0.13, y: H * .68 - W*.74*Math.tan(TRACK_ANGLE) }, b = { x: W * 0.87, y: H * 0.68 };
       var t = clamp(u / TRACK_L, 0, 1);
       return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, a: a, b: b };
     }
@@ -128,39 +121,14 @@
     };
     sync();
 
-    function tag(text, x, y, color, align) {
-      ctx.font = '600 11px ui-monospace, Consolas, monospace';
-      var w = ctx.measureText(text).width + 12;
-      var x0 = align === 'right' ? x - w : x;
-      ctx.fillStyle = P.tagBg;
-      ctx.fillRect(x0, y - 10, w, 20);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(x0, y - 10, w, 20);
-      ctx.fillStyle = P.ink;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, x0 + 6, y);
-    }
+    var labels = Scene.labels(ctx, function () { return P; });
+    var tag = labels.tag;
 
-    function drawBackground() {
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, P.bgTop);
-      g.addColorStop(1, P.bgBot);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = P.grid;
-      ctx.lineWidth = 1;
-      for (var x = 0; x < W; x += 30) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-      }
-      for (var y = 0; y < H; y += 30) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      }
-    }
+    const B=Bench;
+    function drawBackground() { B.background(ctx,W,H); }
 
     function drawTimer(t) {
-      var x = 20, y = 18, w = 158, h = 62;
+      var x = 10, y = 10, w = Math.min(150,W*.39), h = 52;
       ctx.fillStyle = P.instBg;
       ctx.strokeStyle = P.metalEdge;
       ctx.lineWidth = 1.4;
@@ -172,31 +140,23 @@
       ctx.font = '600 10px ui-monospace, Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(mode === 'pendulum' ? 'Секундомер · N = 10' : 'Секундомер', x + 10, y + 15);
+      ctx.fillText(mode === 'pendulum' ? 'Секундомер · N = 10' : 'Секундомер', x + 8, y + 12,w-16);
       ctx.fillStyle = P.ink;
       ctx.font = '700 23px ui-monospace, Consolas, monospace';
-      ctx.fillText(fmt(t, 2) + ' с', x + 10, y + 40);
+      ctx.fillText(fmt(t, 2) + ' с', x + 8, y + 34,w-16);
     }
 
     function drawIncline() {
       var I = S.incline, q = trackPoint(I.u), a = q.a, b = q.b;
-      ctx.strokeStyle = P.wood;
-      ctx.lineWidth = Math.max(14, H * 0.035);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-      ctx.strokeStyle = P.woodEdge;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.strokeStyle = P.metal;
-      ctx.lineWidth = Math.max(4, H * 0.012);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(a.x, H * 0.74);
-      ctx.lineTo(b.x, H * 0.74);
-      ctx.stroke();
+      B.shadow(ctx,W*.51,H*.8,W*.46,H*.06);
+      B.block(ctx,a.x-10,H*.77,b.x-a.x+18,H*.038,'ink');
+      B.rod(ctx,a.x,a.y,a.x,H*.77,10);
+      B.rod(ctx,b.x,b.y,b.x,H*.77,10);
+      ctx.save();
+      ctx.translate(a.x,a.y);
+      ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+      B.block(ctx,-14,-2,Math.hypot(b.x-a.x,b.y-a.y)+30,12,'oak',6);
+      ctx.restore();
       var ang = Math.atan2(b.y - a.y, b.x - a.x);
       var nx = -Math.sin(ang), ny = Math.cos(ang);
       ctx.strokeStyle = P.mute;
@@ -218,37 +178,29 @@
       ctx.save();
       ctx.translate(q.x - nx * 13, q.y - ny * 13);
       ctx.rotate(ang);
-      ctx.fillStyle = P.block;
-      ctx.strokeStyle = P.blockEdge;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 4);
-      ctx.fill();
-      ctx.stroke();
+      B.block(ctx,-bw/2,-bh/2,bw,bh,'brass',5);
+      B.oval(ctx,0,0,4,4,'#282e33');
       ctx.restore();
       var s = TRACK_L - I.u;
       tag('s = ' + fmt(s, 2) + ' м', (q.x + b.x) / 2 + 10, (q.y + b.y) / 2 + 26, P.mute);
       drawTimer(I.running ? I.t : (I.lastT || 0));
       if (I.running) tag('v = ' + fmt(I.v, 2) + ' м/с', q.x + 18, q.y - 22, P.green);
       else if (I.lastT) tag('готово: t = ' + fmt(I.lastT, 2) + ' с', q.x + 18, q.y - 22, P.green);
-      else tag('потяните брусок и отпустите', q.x + 18, q.y - 22, P.pointer);
+      else tag('Отпустите брусок', W*.55, H*.17, P.mute);
     }
 
     function drawPendulum() {
       var Pn = S.pendulum, b = bobPos(), p = b.p;
       var schem = window.isSchematic && window.isSchematic();
-      ctx.strokeStyle = P.metal;
-      ctx.lineWidth = Math.max(5, H * 0.013);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x, H * 0.08);
-      ctx.moveTo(p.x - W * 0.16, H * 0.08);
-      ctx.lineTo(p.x + W * 0.16, H * 0.08);
-      ctx.stroke();
-      ctx.fillStyle = P.metal;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, Math.max(5, H * 0.012), 0, Math.PI * 2);
-      ctx.fill();
+      const support=W*.78;
+      B.shadow(ctx,support,H*.87,W*.18,18);
+      B.shadow(ctx,b.x,H*.865,W*.085,8,.22);
+      B.block(ctx,support-W*.1,H*.846,W*.21,12,'ink',7);
+      B.rod(ctx,support,H*.84,support,H*.085,11);
+      B.rod(ctx,p.x-12,H*.1,support+18,H*.1,9);
+      B.rod(ctx,p.x,p.y,p.x,H*.1,5);
+      B.weight(ctx,support,H*.1,19,15,'brass');
+      B.ball(ctx,p.x,p.y,5);
       ctx.save();
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -262,13 +214,6 @@
       ctx.stroke();
       ctx.restore();
       var rb = Math.max(13, W * 0.024);
-      ctx.fillStyle = P.bob;
-      ctx.strokeStyle = P.blockEdge;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, rb, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
       ctx.strokeStyle = P.axis;
       ctx.setLineDash([5, 4]);
       ctx.lineWidth = 1;
@@ -283,12 +228,15 @@
       ctx.beginPath();
       ctx.arc(p.x, p.y, b.lp, Math.PI / 2 - 0.28, Math.PI / 2 + 0.28);
       ctx.stroke();
+      B.ball(ctx,b.x,b.y,rb);
       var timer = Pn.running ? Pn.simT : (Pn.history[Pn.length.toFixed(2)] ? Pn.history[Pn.length.toFixed(2)].t : 0);
       drawTimer(timer);
-      tag('груз можно отклонить и отпустить', p.x + 12, H * 0.93, P.pointer);
+      tag('Секундомер ×' + TIME_SCALE, 12, H*.93, P.mute);
     }
 
     S.draw = function () {
+      labels.start(W, H);
+      labels.reserve(8, 8, Math.min(154,W*.39+4), 56);
       drawBackground();
       if (mode === 'incline') drawIncline();
       else drawPendulum();
@@ -373,10 +321,17 @@
 
     function q(id) { return panel.querySelector('#' + id); }
     if (mode === 'incline') {
-      q('ui-release').addEventListener('click', function () { S.startIncline(); });
+      q('ui-release').addEventListener('click', function () { if(S.incline.u>=TRACK_L-.02) S.resetIncline(); S.startIncline(); });
       q('ui-reset').addEventListener('click', function () { S.resetIncline(); });
     } else {
       var lb = q('ui-lengths');
+      lb.insertAdjacentHTML('afterend','<button id="ui-swing" class="sim-btn primary">10 колебаний</button>');
+      q('ui-swing').onclick=function(){
+        S.pendulum.angle0=.24;
+        S.pendulum.angle=.24;
+        S.pendulum.running=true;
+        S.pendulum.simT=0;
+      };
       LENGTHS.forEach(function (l) {
         var b = document.createElement('button');
         b.type = 'button';
@@ -384,6 +339,7 @@
         b.style.padding = '5px 8px'; b.style.fontSize = '12px';
         b.textContent = fmt(l * 100, 0) + ' см';
         b.addEventListener('click', function () {
+          if(S.pendulum.running) return;
           S.setLength(l);
           Array.from(lb.children).forEach(function (x) { x.classList.toggle('primary', x === b); });
         });
@@ -396,7 +352,7 @@
       var d = S.data;
       if (mode === 'incline') {
         q('ro-status').textContent = d.running ? 'брусок движется' : (d.ready ? 'измерение готово' : 'отпустите брусок');
-        q('ro-s').textContent = fmt(d.ready ? d.s : TRACK_L - S.incline.u, 2) + ' м';
+        q('ro-s').textContent = fmt(d.running ? S.incline.u-S.incline.runStart : d.ready ? d.s : TRACK_L-S.incline.u, 2) + ' м';
         q('ro-t').textContent = fmt(d.running ? d.currentT : (d.ready ? d.t : 0), 2) + ' с';
         q('ro-v').textContent = fmt(d.running ? d.currentV : (d.ready ? d.v : 0), 2) + ' м/с';
         q('ro-a').textContent = d.ready ? fmt(d.acc, 2) + ' м/с²' : '—';
@@ -416,18 +372,15 @@
       }
     };
 
-    var last = performance.now();
-    function frame(now) {
-      requestAnimationFrame(frame);
-      var dt = Math.min((now - last) / 1000, 0.12);
-      last = now;
-      if (document.hidden) return;
+    Scene.run(view, function (dt) {
       if (mode === 'incline' && S.incline.running) {
         var I = S.incline;
-        I.t += dt;
-        I.v += TRACK_A * dt;
-        I.u += I.v * dt;
-        if (I.u >= TRACK_L) {
+        // Точное время достижения нижнего упора не зависит от частоты кадров.
+        const endTime=Math.sqrt(2*(TRACK_L-I.runStart)/TRACK_A);
+        I.t=Math.min(endTime,I.t+dt);
+        I.v=TRACK_A*I.t;
+        I.u=I.runStart+TRACK_A*I.t*I.t/2;
+        if (I.t >= endTime) {
           I.u = TRACK_L; I.running = false;
           I.lastS = TRACK_L - I.runStart;
           I.lastT = I.t;
@@ -447,8 +400,8 @@
       sync();
       S.updatePanel();
       S.draw();
-    }
-    requestAnimationFrame(frame);
+      return S.incline.running || S.pendulum.running;
+    });
     return S;
   }
 

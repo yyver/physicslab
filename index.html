@@ -9,97 +9,106 @@
   <script src="assets/js/theme.js"></script>
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-
   <header class="site-header">
-    <a class="brand" href="index.html">
-      <span class="brand-mark" aria-hidden="true">Φ</span>
-      <span class="brand-text">Физика · ОГЭ<small>лабораторный практикум</small></span>
-    </a>
-    <nav class="site-nav">
-      <a href="#labs">Работы</a>
-      <a href="#kits">Комплекты</a>
-      <a href="#about">О проекте</a>
-    </nav>
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html">
+        <svg viewBox="0 0 42 42" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="2.25" fill="none" transform="rotate(-30 21 21)">
+            <ellipse cx="21" cy="21" rx="20" ry="7.5"/>
+            <ellipse cx="21" cy="21" rx="20" ry="7.5" transform="rotate(60 21 21)"/>
+            <ellipse cx="21" cy="21" rx="20" ry="7.5" transform="rotate(120 21 21)"/>
+          </g>
+          <circle fill="currentColor" cx="21" cy="21" r="3.3"/>
+        </svg>
+        <span>Физика <strong>ОГЭ</strong></span>
+      </a>
+      <nav class="site-nav" id="nav" aria-label="Разделы сайта">
+        <a href="#labs">Практикум</a>
+        <a href="#kits">Комплекты</a>
+      </nav>
+      <div class="header-tools">
+        <a href="#favorites" id="favorites" aria-label="Избранное">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/></svg>
+          <span>Избранное</span>
+        </a>
+        <button id="theme-toggle" class="icon-button" aria-label="Переключить тему"></button>
+        <button id="menu-toggle" class="icon-button" aria-label="Меню" aria-controls="nav" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </div>
   </header>
 
   <main>
     <section class="hero">
-      <p class="eyebrow"><span class="eyebrow-dot"></span>Экспериментальное задание №17 · 3 первичных балла</p>
-      <h1>Лабораторный практикум<br><em>к ОГЭ по физике</em></h1>
-      <p class="lede">
-        Семь стандартных комплектов оборудования, 33 работы с пошаговым разбором,
-        формулами и расчётом погрешностей — и интерактивные модели, в которых
-        можно провести опыт до того, как возьмёшь настоящие приборы.
-      </p>
-
-      <div class="hero-stats">
-        <div class="stat"><b>7</b><span>комплектов</span></div>
-        <div class="stat"><b>33</b><span>работы</span></div>
-        <div class="stat"><b>17</b><span>задание КИМ</span></div>
-        <div class="stat"><b>3</b><span>балла за опыт</span></div>
+      <div class="wrap hero-inner">
+        <div class="intro">
+          <p class="eyebrow">ОГЭ по физике <span>/</span> Задание № 17</p>
+          <h1>Виртуальная<br>лаборатория</h1>
+          <p class="lede">Проводите опыты в 3D, снимайте показания приборов и проверяйте свои ответы.</p>
+          <div class="intro-actions">
+            <a class="cta" href="#labs">Выбрать работу
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
+            </a>
+            <a id="random" href="lab.html?id=k1-1">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+              Случайная работа
+            </a>
+          </div>
+        </div>
+        <figure class="model">
+          <canvas id="cradle" aria-label="Маятник Ньютона. Потяните крайний шар и отпустите."></canvas>
+          <figcaption>
+            <button type="button" class="icon-button" id="play" aria-label="Запустить маятник"></button>
+            Маятник Ньютона
+            <button type="button" class="icon-button" id="rewind" aria-label="Вернуть маятник в исходное положение" title="Сбросить">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+            </button>
+          </figcaption>
+        </figure>
       </div>
-
-      <div class="ruler" aria-hidden="true"></div>
     </section>
-
-    <section class="controls" id="labs">
-      <div class="controls-row">
-        <label class="search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
-          <input id="search" type="search" placeholder="Найти работу: плотность, линза, закон Ома…" autocomplete="off">
-        </label>
-        <div class="segmented" id="type-filter" role="group" aria-label="Тип задания">
-          <button type="button" data-type="all" class="is-active">Все</button>
-          <button type="button" data-type="measure">Измерения</button>
-          <button type="button" data-type="study">Исследования</button>
+    <section class="wrap" id="labs" aria-labelledby="catalog-title">
+      <div class="controls">
+        <h2 class="section-title"><span id="catalog-title">Лабораторные работы</span> <span id="result-count" aria-live="polite"></span></h2>
+        <div class="tools">
+          <label class="search">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+            <input id="search" type="search" placeholder="Поиск работ" aria-label="Поиск работ" autocomplete="off">
+            <kbd>/</kbd>
+          </label>
+          <label class="type-control">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M3 8h4m4 0h10M3 16h10m4 0h4"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg>
+            <select id="type-filter" aria-label="Тип работы">
+              <option value="all">Все типы</option>
+              <option value="measure">Измерения</option>
+              <option value="study">Исследования</option>
+            </select>
+            <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </label>
+          <div class="layout" role="group" aria-label="Вид каталога">
+            <button class="icon-button" id="grid" type="button" aria-label="Плитка" title="Плитка" aria-pressed="true">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </button>
+            <button class="icon-button" id="list" type="button" aria-label="Список" title="Список" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+            </button>
+          </div>
         </div>
       </div>
       <div class="chips" id="kit-filter" role="group" aria-label="Комплект оборудования"></div>
-      <p class="result-count" id="result-count"></p>
+      <div id="lab-list" class="lab-list"></div>
     </section>
-
-    <div id="lab-list" class="lab-list"></div>
-
-    <section id="kits" class="kits-section">
+    <section id="kits" class="wrap kits-section">
       <h2 class="section-title">Комплекты оборудования</h2>
       <p class="section-sub">В КИМ ОГЭ используются комплекты №1–4 и №6; №5 и №7 входят в набор «ГИА-лаборатория».</p>
       <div class="kit-grid" id="kit-grid"></div>
     </section>
-
-    <section id="about" class="about">
-      <div class="about-card">
-        <h2>О проекте</h2>
-        <p>
-          Сайт-тренажёр для подготовки к экспериментальной части ОГЭ по физике.
-          Каждая работа разобрана по одной схеме: цель, формула, оборудование,
-          порядок действий и то, что должно оказаться в бланке ответа.
-        </p>
-        <p>
-          В основе — перечень лабораторных работ на стандартных комплектах
-          «ГИА-лаборатория» и требования ФИПИ: показания приборов записываются
-          с учётом абсолютной погрешности, ответ включает рисунок установки,
-          формулу и расчёт.
-        </p>
-        <div class="about-links">
-          <a href="docs/passport-project.md">Паспорт проекта</a>
-          <a href="docs/passport-ai.md">Паспорт использования ИИ</a>
-        </div>
-      </div>
-      <div class="about-note">
-        <span class="note-label">Формат 2026/2027</span>
-        <p>Структура КИМ не менялась: 22 задания, 180 минут, 39 первичных баллов. Задание 17 выполняется на реальном оборудовании.</p>
-      </div>
-    </section>
   </main>
 
-  <footer class="site-footer">
-    <span>Учебный проект по физике · 2026</span>
-    <span class="footer-sep">·</span>
-    <span>По материалам ФИПИ и перечню комплектов «ГИА-лаборатория»</span>
-  </footer>
-
   <script src="assets/js/data.js"></script>
+  <script src="assets/js/scene.js"></script>
+  <script src="assets/js/cradle.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

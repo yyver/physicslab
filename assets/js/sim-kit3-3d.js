@@ -18,18 +18,10 @@
     source: '#dcebff', resistor: '#e7f2df', meter: '#fff4d5', switch: '#f3e7ff', rheo: '#ffe6df',
     accent: '#2f6bd8', red: '#d8453b', green: '#1f8a63', selected: '#2f6bd8', warn: '#c85616'
   };
-  var PAL_DARK = {
-    bgTop: '#1d2430', bgBot: '#141922', grid: 'rgba(150,165,190,.13)',
-    board: 'rgba(35,44,57,.55)', boardEdge: 'rgba(200,215,240,.16)',
-    wire: '#c6d1e2', wireGlow: 'rgba(20,28,40,.75)', copper: '#e0a050',
-    comp: '#242d39', compEdge: 'rgba(205,220,245,.25)', ink: '#e8e6df', mute: '#aab4c3',
-    source: '#243a55', resistor: '#2b3d2c', meter: '#4a3d22', switch: '#382a48', rheo: '#4a302a',
-    accent: '#6a9bff', red: '#ff6b5e', green: '#63d6a8', selected: '#6a9bff', warn: '#ffb066'
-  };
   var P = PAL_LIGHT;
   function setPal() {
     P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
-      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+      PAL_LIGHT;
   }
   setPal();
   document.addEventListener('themechange', setPal);
@@ -128,9 +120,9 @@
     var W = 800, H = 460, DPR = 1;
     var board = { x0: 0.035, y0: 0.225, x1: 0.965, y1: 0.955 };
     function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = view.clientWidth || 800;
       H = view.clientHeight || 460;
+      DPR = Scene.resolution(W, H);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       canvas.style.width = W + 'px';
@@ -146,7 +138,8 @@
     }
     function rectOf(c) {
       var s = compSize();
-      var cx = c.nx * W, cy = c.ny * H;
+      var cx=clamp(c.nx*W,board.x0*W+s.w/2+8,board.x1*W-s.w/2-8);
+      var cy=clamp(c.ny*H,board.y0*H+s.h/2+5,board.y1*H-s.h/2-5);
       return { x: cx - s.w / 2, y: cy - s.h / 2, w: s.w, h: s.h, cx: cx, cy: cy };
     }
     function terminalOf(c, port) {
@@ -354,47 +347,104 @@
       });
     }
 
+    const B = window.Bench;
+    const needles = {ammeter:0,voltmeter:0};
+
     function drawBackground() {
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, P.bgTop);
-      g.addColorStop(1, P.bgBot);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      var bx = board.x0 * W, by = board.y0 * H, bw = (board.x1 - board.x0) * W, bh = (board.y1 - board.y0) * H;
-      ctx.strokeStyle = P.grid;
-      ctx.lineWidth = 1;
-      for (var x = bx; x <= bx + bw; x += 28) {
-        ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x, by + bh); ctx.stroke();
+      B.background(ctx,W,H);
+      const x=board.x0*W, y=board.y0*H, w=(board.x1-board.x0)*W, h=(board.y1-board.y0)*H;
+      if (!isSchematic()) {
+        B.shadow(ctx,W*.52,y+h,w*.66,18);
+        B.box(ctx,x,y+5,w,h,10,'#7c8991','#677177');
+        B.box(ctx,x,y,w,h,10,B.gradient(ctx,x,y,x+w*.35,y+h,['#f8f9f8','#e5e9e9','#d1d8dd']),'#a6afb4');
+        for(let i=x+14;i<x+w-8;i+=24) for(let j=y+14;j<y+h-8;j+=24) {
+          ctx.fillStyle='#ffffff';ctx.fillRect(i,j+1,2,2);
+          ctx.fillStyle='#8194a253';ctx.fillRect(i,j,2,2);
+        }
+        for(const a of [x+9,x+w-9]) for(const b of [y+9,y+h-9]) {
+          B.oval(ctx,a,b,3,3,'#b3bdc7','#8997a2');
+          B.poly(ctx,[[a-2,b+1],[a+2,b-1]],null,'#536374');
+        }
+      } else B.box(ctx,x,y,w,h,6,'#fff','#999');
+      if(!S.components.length) {
+        B.text(ctx,'Выберите приборы сверху',W/2,y+h*.45,P.ink,14,w-30);
+        B.text(ctx,'Протяните провод между клеммами',W/2,y+h*.45+22,P.mute,12,w-30);
       }
-      for (var y = by; y <= by + bh; y += 28) {
-        ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx + bw, y); ctx.stroke();
+    }
+
+    function device(c,r,mini) {
+      const t=c.type, w=r.w, h=r.h, x=r.x, y=r.y, u=x+w/2, v=y+h/2;
+      const meter=t==='ammeter'||t==='voltmeter', active=!mini && c.id===S.selectedComp;
+      const depth=mini?2:4, radius=mini?4:6;
+      ctx.save();
+      B.shadow(ctx,u+3,y+h+depth,w*.68,depth*2,.48);
+      B.box(ctx,x,y+depth,w,h,radius,'#4e5864','#354350');
+      B.box(ctx,x,y,w,h,radius,B.gradient(ctx,x,y,x,y+h,meter||t==='source'?B.rgb.ink:['#ffffff','#dbe1e6','#b0bec9']),'#677888');
+      if(active) B.box(ctx,x-2,y-2,w+4,h+depth+4,radius+2,null,P.selected);
+      if(meter) {
+        const a=t==='ammeter', rad=Math.min(h*.60,w*.49), py=y+h*.72;
+        B.box(ctx,x+w*.12,y+h*.08,w*.76,h*.7,radius*.7,B.gradient(ctx,x,y,x,y+h,['#d2d7cf','#fffcef','#fff']));
+        ctx.lineWidth=1;
+        for(let i=0;i<=12;i++) {
+          const angle=(i/12-.5)*1.76, dx=Math.sin(angle),dy=-Math.cos(angle);
+          const inner=rad*(i%3?.91:.79);
+          B.poly(ctx,[[u+dx*inner,py+dy*inner],[u+dx*rad,py+dy*rad]],null,P.ink,.9);
+        }
+        const angle=((mini?.35:needles[t])-.5)*1.76;
+        B.poly(ctx,[[u,py],[u+Math.sin(angle)*rad*.96,py-Math.cos(angle)*rad*.96]],null,'#c43525',1.45);
+        B.oval(ctx,u,py,2,2,P.ink);
+        if(!mini) B.text(ctx,(a?'A  ':'V  ')+fmt(a?S.M.ammeterI:S.M.voltmeterU,1),u,y+h*.91,'white',Math.max(9,h*.2),w*.75);
+      } else if(t==='source') {
+        B.box(ctx,x+w*.21,y+h*.18,w*.58,h*.64,2,B.gradient(ctx,x,y,x,y+h,['#89511c','#f5c074','#ffdb84','#a46023']));
+        B.text(ctx,'6 В',u,v,P.ink,h*.35,w*.49);
+        if(!mini) {
+          B.text(ctx,'+',x+w*.1,y+h*.19,'#fff',10);
+          B.text(ctx,'−',x+w*.9,y+h*.19,'#fff',10);
+        }
+      } else if(t==='switch') {
+        const endY=v+(c.closed?.12:-.33)*h;
+        B.rod(ctx,x+w*.15,v,x+w*.27,v+h*.12,5,'brass');
+        B.rod(ctx,x+w*.73,v+h*.12,x+w*.85,v,5,'brass');
+        B.rod(ctx,x+w*.26,v+h*.12,x+w*.76,endY,5,'brass');
+        B.oval(ctx,x+w*.26,v+h*.12,2.4,2.4,'#735537','#ffda85');
+        B.oval(ctx,x+w*.76,endY,mini?3:5,mini?2:4,c.closed?'#29866b':'#c24635','#7b422e');
+        if(!mini) B.text(ctx,c.closed?'Замкнут':'Открыт',u,y+h*.84,P.ink,10,w*.78);
+      } else if(t==='rheostat') {
+        B.rod(ctx,x+w*.15,v,x+w*.85,v,h*.36);
+        for(let i=0;i<16;i++) B.rod(ctx,x+w*(.17+.044*i),v-h*.2,x+w*(.17+.044*i),v+h*.2,w*.03,'brass');
+        const slider=x+w*(.16+.68*(S.rheostat-1)/19);
+        B.rod(ctx,x+w*.15,y+h*.21,x+w*.85,y+h*.21,3);
+        B.box(ctx,slider-w*.06,y+h*.08,w*.12,h*.36,2,P.ink);
+        if(!mini) B.text(ctx,fmt(S.rheostat,0)+' Ом',u,y+h*.84,P.ink,10,w*.78);
+      } else {
+        const first=t==='resistor1', cy=v-(mini?0:h*.08);
+        B.rod(ctx,x,v,x+w,v,3);
+        B.box(ctx,x+w*.19,cy-h*.21,w*.62,h*.42,4,B.gradient(ctx,x,cy-h*.21,x,cy+h*.21,['#c99b65','#ffedc8','#b38a50']));
+        const bands=first?['#734725','#1d2123','#1d2123','#bb8820']:['#176d43','#1d2123','#bb8820','#bb8820'];
+        bands.forEach((f,i)=>{ctx.fillStyle=f;ctx.fillRect(x+w*(.27+i*.14),cy-h*.21,w*.055,h*.42);});
+        if(!mini) B.text(ctx,first?'R₁ 10 Ом':'R₂ 5 Ом',u,y+h*.83,P.ink,10,w*.8);
       }
-      ctx.fillStyle = P.board;
-      ctx.strokeStyle = P.boardEdge;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 14);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = P.mute;
-      ctx.font = '600 10px ui-monospace, Consolas, monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText('Поле сборки', bx + 12, by + 9);
-      if (!S.components.length) {
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '600 13px "Segoe UI", sans-serif';
-        ctx.fillStyle = P.mute;
-        ctx.fillText('Перетащите элементы из палитры', bx + bw / 2, by + bh * 0.45);
-        ctx.font = '12px "Segoe UI", sans-serif';
-        ctx.fillText('Затем соедините клеммы проводами', bx + bw / 2, by + bh * 0.45 + 22);
+      for(const px of [x,x+w]) {
+        const rad=mini?2.3:Math.min(7,h*.17);
+        const red=px===x && t==='source';
+        B.oval(ctx,px,v+1,rad,rad,'#313e46');
+        B.oval(ctx,px,v-1,rad,rad,B.gradient(ctx,px-rad,v-rad,px+rad,v+rad,red?['#ffdaca','#ea4a34','#991b14']:B.rgb.brass),'#75552f');
+        B.oval(ctx,px,v-1,rad*.48,rad*.48,'#292d31');
       }
+      ctx.restore();
     }
 
     function drawPalette() {
       paletteRects().forEach(function (item) {
         var t = TYPES[item.type];
+        if(!isSchematic()) {
+          const {x,y,w,h,type}=item;
+          B.box(ctx,x,y,w,h,7,typeExists(type)?'#d2e5f6':'#ffffffee',typeExists(type)?'#6789a9':P.compEdge);
+          const width=Math.min(w*.71,(h-18)*2);
+          device(item,{x:x+(w-width)/2,y:y+4,w:width,h:h-20},true);
+          B.text(ctx,t.short,x+w/2,y+h-7,P.ink,11,w-4);
+          return;
+        }
         ctx.fillStyle = P.comp;
         ctx.strokeStyle = P.compEdge;
         ctx.lineWidth = 1.2;
@@ -430,6 +480,15 @@
       ctx.beginPath();
       ctx.moveTo(curve.a.x, curve.a.y);
       ctx.quadraticCurveTo(curve.cx, curve.cy, curve.b.x, curve.b.y);
+      if(!isSchematic()){
+        ctx.shadowOffsetY=3*DPR;ctx.shadowBlur=3*DPR;ctx.shadowColor='#17232f66';
+        ctx.strokeStyle=selected?'#99291c':'#202f40';ctx.lineWidth=5;ctx.stroke();
+        ctx.shadowColor='transparent';
+        ctx.strokeStyle=selected?'#eb6150':'#485f79';ctx.lineWidth=3.5;ctx.stroke();
+        ctx.strokeStyle='#ffffff63';ctx.lineWidth=1;ctx.stroke();
+        ctx.restore();
+        return;
+      }
       ctx.strokeStyle = P.wireGlow;
       ctx.lineWidth = selected ? 6 : 5;
       ctx.stroke();
@@ -498,6 +557,7 @@
 
     function drawComponent(c) {
       var r = rectOf(c);
+      if(!isSchematic()) return device(c,r,false);
       var selected = S.selectedComp === c.id;
       ctx.fillStyle = P[TYPES[c.type].color];
       ctx.strokeStyle = selected ? P.selected : P.compEdge;
@@ -514,14 +574,11 @@
         ctx.font = '700 10px ui-monospace, Consolas, monospace';
         ctx.fillText('6 В', r.cx, r.y + r.h - 7);
       } else if (c.type === 'switch') {
-        var y0 = r.cy + (c.closed ? 0 : -10);
-        ctx.strokeStyle = P.ink;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(r.x + 10, r.cy + 10);
-        ctx.lineTo(r.x + r.w * 0.42, c.closed ? r.cy + 10 : y0 - 4);
-        ctx.lineTo(r.x + r.w - 10, r.cy + 10);
-        ctx.stroke();
+        const y0=r.cy+6;
+        B.poly(ctx,[[r.x,r.cy],[r.x+11,y0],[r.x+r.w-11,c.closed?y0:y0-15]],null,P.ink,2);
+        B.poly(ctx,[[r.x+r.w-11,y0],[r.x+r.w,r.cy]],null,P.ink,2);
+        B.oval(ctx,r.x+11,y0,2,2,P.ink);
+        B.oval(ctx,r.x+r.w-11,y0,2,2,P.ink);
         ctx.font = '700 9px ui-monospace, Consolas, monospace';
         ctx.fillText(c.closed ? 'замкнут' : 'разомкнут', r.cx, r.y + 10);
       } else if (c.type === 'ammeter' || c.type === 'voltmeter') {
@@ -647,8 +704,9 @@
         if (dist(p.x, p.y, drag.startX, drag.startY) > 4) drag.moved = true;
         var c = compById(drag.id);
         if (!c) return;
-        c.nx = clamp((p.x - drag.offX) / W, board.x0 + 0.02, board.x1 - 0.02);
-        c.ny = clamp((p.y - drag.offY) / H, board.y0 + 0.02, board.y1 - 0.02);
+        const padX=(compSize().w/2+8)/W,padY=(compSize().h/2+5)/H;
+        c.nx=clamp((p.x-drag.offX)/W,board.x0+padX,board.x1-padX);
+        c.ny=clamp((p.y-drag.offY)/H,board.y0+padY,board.y1-padY);
         canvas.style.cursor = 'grabbing';
       } else if (drag.kind === 'wire') {
         drag.x = p.x;
@@ -663,11 +721,17 @@
       if (drag.kind === 'component') {
         var c = compById(drag.id);
         if (c && drag.fromPalette && !drag.moved) {
-          c.nx = (board.x0 + board.x1) / 2;
-          c.ny = (board.y0 + board.y1) / 2 + S.components.length * 0.01;
+          // Касание палитры ставит прибор в свободное место поля.
+          let best=-1;
+          for(let i=0;i<9;i++){
+            const x=.2+.3*(i%3),y=.36+.23*Math.floor(i/3);
+            const clearance=Math.min(...S.components.filter(o=>o!==c).map(o=>
+              Math.max(Math.abs(o.nx-x)*W/(compSize().w+14),Math.abs(o.ny-y)*H/(compSize().h+8))));
+            if(clearance>best){ best=clearance;c.nx=x;c.ny=y; }
+            if(best>=1) break;
+          }
         }
-        if (c && drag.fromPalette && !drag.moved && (p.y < board.y0 * H || p.y > board.y1 * H)) removeComponent(c.id);
-        if (c && !drag.moved && c.type === 'switch') c.closed = !c.closed;
+        if (c && !drag.fromPalette && !drag.moved && c.type === 'switch') c.closed = !c.closed;
       } else if (drag.kind === 'wire') {
         var to = hitTerminal(p);
         if (to && (to.id !== drag.from.id || to.port !== drag.from.port)) {
@@ -709,7 +773,7 @@
       'k3-6': 'Соедините R₁ и R₂ параллельно; амперметр — в общую цепь, вольтметр — на участок.',
       'k3-7': 'Соберите обе схемы: сначала последовательную, затем параллельную, и запишите измерения.'
     };
-    panel.innerHTML = `<h3>Сборка цепи</h3><p class="exam-note">${notes[lab.id] || ''}<br>Перетащите элементы из палитры. Провод тяните от одной клеммы к другой.</p>` +
+    panel.innerHTML = `<h3>Сборка цепи</h3><p class="exam-note">${notes[lab.id] || ''}<br>Коснитесь прибора или перетащите его на поле. Соедините клеммы протягиванием. Нажмите на ключ, чтобы замкнуть цепь.</p>` +
       '<div class="sim-readout"><span>Состояние</span><b id="ro-status">—</b></div>' +
       '<div class="sim-readout"><span>Амперметр I</span><b id="ro-i">—</b></div>' +
       '<div class="sim-readout"><span>Вольтметр U</span><b id="ro-u">—</b></div>' +
@@ -762,20 +826,22 @@
       }
     };
 
-    var last = performance.now();
-    function frame(now) {
-      requestAnimationFrame(frame);
-      var dt = Math.min((now - last) / 1000, 0.2);
-      last = now;
-      if (document.hidden) return;
+    Scene.run(view, function (dt) {
       var M = evaluateCircuit();
       if (lab.id === 'k3-3' && M.closed && !M.short && M.r1IRaw > 0.02) S.elapsed += dt;
       M.elapsed = S.elapsed;
       S.M = M;
+      let moving=false;
+      for(const type of ['ammeter','voltmeter']) {
+        const target=clamp(type==='ammeter'?M.ammeterI/3:M.voltmeterU/6,0,1);
+        needles[type]+=(target-needles[type])*(1-Math.exp(-15*dt));
+        if(Math.abs(target-needles[type])<.001 || isSchematic()) needles[type]=target;
+        else moving=true;
+      }
       S.updatePanel();
       S.draw();
-    }
-    requestAnimationFrame(frame);
+      return moving || (lab.id === 'k3-3' && M.closed && !M.short && M.r1IRaw > 0.02);
+    });
     return S;
   }
 

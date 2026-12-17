@@ -16,18 +16,10 @@
     object: '#c24b3c', image: '#2f6bd8', ray: 'rgba(195,110,35,.55)', ray2: 'rgba(47,107,216,.55)',
     tagBg: 'rgba(255,255,255,.94)', instBg: 'rgba(255,255,255,.82)', green: '#1f8a63', warn: '#c05b18'
   };
-  var PAL_DARK = {
-    bgTop: '#1d2430', bgBot: '#141922', grid: 'rgba(150,165,190,.13)',
-    bench: '#80613f', benchEdge: 'rgba(0,0,0,.5)', rail: '#aab8cc',
-    ink: '#e8e6df', mute: '#aab4c3', axis: 'rgba(190,205,225,.30)',
-    glass: 'rgba(95,165,220,.28)', glassEdge: '#8ec7ee', screen: '#303844', screenEdge: '#aab4c3',
-    object: '#ff7b68', image: '#6a9bff', ray: 'rgba(255,190,120,.62)', ray2: 'rgba(120,170,255,.62)',
-    tagBg: 'rgba(26,32,41,.95)', instBg: 'rgba(26,32,41,.82)', green: '#63d6a8', warn: '#ffb066'
-  };
   var P = PAL_LIGHT;
   function setPal() {
     P = window.isSchematic && window.isSchematic() ? window.schematicPalette(PAL_LIGHT) :
-      (document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT);
+      PAL_LIGHT;
   }
   setPal();
   document.addEventListener('themechange', setPal);
@@ -59,9 +51,9 @@
     var W = 800, H = 420, DPR = 1;
     var board = { x0: 0.06, x1: 0.94, top: 0.18, bottom: 0.88 };
     function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = view.clientWidth || 800;
       H = view.clientHeight || 420;
+      DPR = Scene.resolution(W, H);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       canvas.style.width = W + 'px';
@@ -79,10 +71,12 @@
       var d = S.distant ? Infinity : S.lensPos - S.objectPos;
       var fActual = S.screenPos - S.lensPos;
       var fIdeal, gamma, virtual = false;
-      if (S.distant) {
+      if (!S.distant && Math.abs(d-F_LENS)<1e-7) {
+        fIdeal=Infinity;gamma=Infinity;virtual=true;
+      } else if (S.distant) {
         fIdeal = F_LENS;
         gamma = 0;
-      } else if (d > F_LENS + 1e-6) {
+      } else if (d > F_LENS) {
         fIdeal = F_LENS * d / (d - F_LENS);
         gamma = -fIdeal / d;
       } else {
@@ -94,22 +88,22 @@
       if (sharp) {
         S.flags.sharp = true;
         if (!S.distant) {
-          if (d > 2 * F_LENS) {
+          if (d > 2 * F_LENS + 1e-7) {
             S.flags.far = true;
             S.history.far = { d: d, f: fActual, gamma: gamma };
-          } else if (d > F_LENS) {
+          } else if (d > F_LENS && d < 2*F_LENS - 1e-7) {
             S.flags.mid = true;
             S.history.mid = { d: d, f: fActual, gamma: gamma };
           }
         }
       }
-      if (!S.distant && d < F_LENS) {
+      if (!S.distant && d < F_LENS - 1e-7) {
         S.flags.near = true;
         S.history.near = { d: d, f: fIdeal, gamma: gamma };
       }
       S.data = {
         d: d, f: fActual, fIdeal: fIdeal, gamma: gamma, virtual: virtual, sharp: sharp,
-        imagePos: S.lensPos + fIdeal, imageHeight: S.distant ? 0 : -OBJECT_H * gamma,
+        imagePos: S.lensPos + fIdeal, imageHeight: S.distant ? 0 : OBJECT_H * gamma,
         dRounded: S.distant ? 0 : roundTo(d, 0.01), fRounded: roundTo(fActual, 0.01),
         flags: S.flags, history: S.history
       };
@@ -125,52 +119,25 @@
     };
     sync();
 
-    function tag(text, x, y, color, align) {
-      ctx.font = '600 11px ui-monospace, Consolas, monospace';
-      var w = ctx.measureText(text).width + 12;
-      var x0 = align === 'right' ? x - w : x;
-      ctx.fillStyle = P.tagBg;
-      ctx.fillRect(x0, y - 10, w, 20);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(x0, y - 10, w, 20);
-      ctx.fillStyle = P.ink;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, x0 + 6, y);
-    }
+    var labels = Scene.labels(ctx, function () { return P; });
+    var tag = labels.tag;
 
     function vscale() { return H / 0.50; }
     function objectPx() { return OBJECT_H * vscale(); }
 
+    const B=Bench;
     function drawBackground() {
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, P.bgTop);
-      g.addColorStop(1, P.bgBot);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = P.grid;
-      ctx.lineWidth = 1;
-      for (var x = 0; x < W; x += 32) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      B.background(ctx,W,H);
+      const left=benchX(0),right=benchX(1),y=H*.694;
+      B.shadow(ctx,W*.51,y+18,W*.52,H*.065);
+      B.block(ctx,left-8,y,right-left+16,14,'oak',7);
+      B.rod(ctx,left,y-6,right,y-6,9);
+      for(const pos of [S.lensPos,S.screenPos,S.objectPos]) {
+        const x=benchX(pos);
+        B.rod(ctx,x,y-6,x,axisY(),6);
+        B.block(ctx,x-9,y-7,18,11,'ink',3);
+        B.ball(ctx,x,y-2,3.8);
       }
-      for (var y = 0; y < H; y += 32) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      }
-      var by = H * 0.58, bh = H * 0.10;
-      ctx.fillStyle = P.bench;
-      ctx.strokeStyle = P.benchEdge;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(benchX(0) - 20, by, benchX(1) - benchX(0) + 40, bh, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = P.rail;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(benchX(0), by + 10);
-      ctx.lineTo(benchX(1), by + 10);
-      ctx.stroke();
       ctx.strokeStyle = P.axis;
       ctx.lineWidth = 1.2;
       ctx.setLineDash([6, 5]);
@@ -182,7 +149,7 @@
     }
 
     function drawRuler() {
-      var y = H * 0.76;
+      var y = H * 0.78;
       ctx.strokeStyle = P.mute;
       ctx.lineWidth = 1;
       ctx.font = '600 9px ui-monospace, Consolas, monospace';
@@ -203,7 +170,7 @@
         if (cm % 10 === 0) ctx.fillText(String(cm), x, y + 12);
       }
       ctx.textAlign = 'left';
-      ctx.fillText('см', benchX(1) + 7, y - 2);
+      ctx.fillText('см', benchX(1)+2, y - 6);
     }
 
     function drawArrow(x, baseY, tipY, color, label) {
@@ -226,31 +193,28 @@
 
     function drawLens(x) {
       var cy = axisY(), h = Math.min(H * 0.42, 190), w = Math.max(16, W * 0.022);
-      ctx.fillStyle = P.glass;
-      ctx.strokeStyle = P.glassEdge;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(x, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = P.glassEdge;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, cy - h / 2);
-      ctx.lineTo(x, cy + h / 2);
-      ctx.stroke();
-      tag('линза', x + w / 2 + 7, cy - h / 2 + 12, P.glassEdge);
+      const gloss=B.gradient(ctx,x-w/2,0,x+w/2,0,['#5c90acbc','#e4fdffda','#89cbf276','#4584a4b9']);
+      B.oval(ctx,x,cy,w*.56,h/2,isSchematic()?'#fff':gloss,P.glassEdge);
+      if(!isSchematic()) B.oval(ctx,x-w*.16,cy-h*.15,w*.11,h*.16,'#ffffffaa');
+      B.weight(ctx,x,cy+h*.5,w*.86,7);
+      tag('линза', x - w / 2 - 7, cy - h / 2 + 12, P.glassEdge, 'right');
     }
 
     function drawScreen(x) {
-      var top = H * 0.24, bottom = H * 0.72;
-      ctx.fillStyle = P.screen;
-      ctx.strokeStyle = P.screenEdge;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(x - 5, top, 10, bottom - top, 3);
-      ctx.fill();
-      ctx.stroke();
+      var top = H*.24,bottom=H*.674;
+      const w=Math.min(W*.046,36);
+      B.poly(ctx,[[x-3,top],[x+w,top-6],[x+w,bottom-5],[x-3,bottom]],isSchematic()?'#fff':
+        B.gradient(ctx,x,top,x+w,bottom,['#f8faff','#fff','#dde3eb']),P.screenEdge);
+      B.rod(ctx,x-3,top,x-3,bottom,4);
+      if(!isSchematic() && !S.data.virtual) {
+        const blur=clamp(Math.abs(S.data.f/S.data.fIdeal-1)*30,2,18);
+        const center=axisY()-(S.distant?0:S.data.imageHeight*vscale()*S.data.f/S.data.fIdeal);
+        ctx.save();ctx.beginPath();ctx.rect(x-3,top,w+3,bottom-top);ctx.clip();
+        const g=ctx.createRadialGradient(x+5,center,0,x+5,center,blur*1.6);
+        g.addColorStop(0,'#ffb031');g.addColorStop(1,'#ffad2700');
+        B.oval(ctx,x+5,center,blur*1.6,blur*1.6,g);
+        ctx.restore();
+      }
       tag('экран', x + 9, top + 12, P.screenEdge);
     }
 
@@ -258,20 +222,22 @@
       var x = benchX(S.objectPos), y = axisY(), top = y - objectPx();
       if (S.distant) {
         var lx = Math.max(32, benchX(-0.02));
-        ctx.fillStyle = P.instBg;
+        ctx.fillStyle = isSchematic() ? P.instBg : B.gradient(ctx,0,y-35,0,y+35,B.rgb.ink);
         ctx.strokeStyle = P.mute;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.roundRect(lx - 22, y - 35, 44, 70, 7);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = P.object;
+        B.rod(ctx,lx+23,y-21,lx+23,y+21,7,'brass');
+        ctx.fillStyle = isSchematic()?P.object:'#ffe194';
         ctx.font = '700 22px ui-monospace, Consolas, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('∞', lx, y);
         tag('удалённый источник', Math.max(8, lx - 45), y + 50, P.object);
       } else {
+        B.weight(ctx,x,y+5,13,9,'brass');
         drawArrow(x, y, top, P.object, 'предмет');
       }
     }
@@ -279,10 +245,11 @@
     function drawImage() {
       var d = S.data;
       if (S.distant) {
-        if (d.sharp) drawArrow(benchX(S.screenPos), axisY(), axisY() + 24, P.image, 'изображение');
+        if (d.sharp) B.oval(ctx,benchX(S.screenPos),axisY(),3,3,P.image);
         return;
       }
       if (d.virtual) {
+        if(!Number.isFinite(d.imagePos) || d.imagePos<-.1) return;
         var vx = benchX(d.imagePos), ih = Math.abs(d.imageHeight) * vscale();
         ctx.save();
         ctx.setLineDash([5, 4]);
@@ -296,66 +263,55 @@
     }
 
     function drawRays() {
-      var d = S.data;
-      var objX = benchX(S.objectPos), lensX = benchX(S.lensPos), y = axisY() - objectPx();
+      const d=S.data,ox=benchX(S.objectPos),lx=benchX(S.lensPos),sx=benchX(S.screenPos);
+      const px=benchX(1)-benchX(0),cy=axisY(),oy=cy-objectPx();
+      const colors=[P.ray,P.ray2];
       ctx.save();
-      ctx.lineWidth = 1.2;
-      if (S.distant) {
-        var focusX = benchX(S.lensPos + F_LENS);
-        ctx.strokeStyle = P.ray;
-        ctx.beginPath();
-        ctx.moveTo(benchX(0) - 20, y);
-        ctx.lineTo(lensX, y);
-        ctx.lineTo(focusX, axisY());
-        ctx.stroke();
-        ctx.strokeStyle = P.ray2;
-        ctx.beginPath();
-        ctx.moveTo(benchX(0) - 20, axisY() + objectPx());
-        ctx.lineTo(lensX, axisY() + objectPx());
-        ctx.lineTo(focusX, axisY());
-        ctx.stroke();
-      } else if (d.d > F_LENS + 1e-6) {
-        var imgX = benchX(d.imagePos), imgY = axisY() - d.imageHeight * vscale();
-        ctx.strokeStyle = P.ray;
-        ctx.beginPath();
-        ctx.moveTo(objX, y);
-        ctx.lineTo(lensX, y);
-        ctx.lineTo(imgX, imgY);
-        ctx.stroke();
-        ctx.strokeStyle = P.ray2;
-        ctx.beginPath();
-        ctx.moveTo(objX, y);
-        ctx.lineTo(lensX, axisY());
-        ctx.lineTo(imgX, imgY);
-        ctx.stroke();
+      ctx.beginPath();ctx.rect(0,H*.13,W,H*.56);ctx.clip();
+      for(let i=0;i<2;i++) {
+        const h=S.distant?objectPx()*(2*i-1):(i?0:-objectPx());
+        const start=S.distant?cy+h:oy;
+        const slope=(S.distant?0:(cy+h-start)/(lx-ox))-h/(F_LENS*px);
+        const end=cy+h+slope*(sx-lx);
+        const pts=[[S.distant?Math.max(32,benchX(-.02))+25:ox,start],[lx,cy+h],[sx,end]];
+        if(!isSchematic()){
+          ctx.globalAlpha=.22;B.poly(ctx,pts,null,colors[i],6);ctx.globalAlpha=1;
+        }
+        B.poly(ctx,pts,null,colors[i],1.7);
+        if(d.virtual && Number.isFinite(d.imagePos)){
+          ctx.setLineDash([4,4]);
+          B.poly(ctx,[[lx,cy+h],[benchX(d.imagePos),cy-d.imageHeight*vscale()]],null,colors[i],1.2);
+          ctx.setLineDash([]);
+        }
       }
       ctx.restore();
     }
 
     function drawDistances() {
-      var y = H * 0.86;
+      var y = H * 0.96;
       function bracket(x1, x2, label, color) {
         ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x1, y - 4); ctx.lineTo(x1, y + 4); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x2, y - 4); ctx.lineTo(x2, y + 4); ctx.stroke();
-        tag(label, (x1 + x2) / 2, y - 14, color);
+        tag(label, (x1 + x2) / 2-29, y - 14, color);
       }
       if (!S.distant) bracket(benchX(S.objectPos), benchX(S.lensPos), 'd = ' + fmt(S.lensPos - S.objectPos, 2) + ' м', P.mute);
       bracket(benchX(S.lensPos), benchX(S.screenPos), 'f = ' + fmt(S.screenPos - S.lensPos, 2) + ' м', P.mute);
     }
 
     S.draw = function () {
+      labels.start(W, H);
       drawBackground();
       drawRuler();
-      drawRays();
       drawObject();
       drawLens(benchX(S.lensPos));
       drawScreen(benchX(S.screenPos));
+      drawRays();
       drawImage();
       drawDistances();
       var d = S.data;
-      var status = d.virtual ? 'мнимое изображение' : (d.sharp ? 'резко' : 'нерезко');
+      var status = !isFinite(d.gamma)?'Параллельные лучи':d.virtual ? 'мнимое изображение' : (d.sharp ? 'резко' : 'нерезко');
       tag(status, W - 120, H * 0.12, d.virtual ? P.image : (d.sharp ? P.green : P.warn));
     };
 
@@ -448,27 +404,28 @@
       panel.appendChild(box);
     }
     function q(id) { return panel.querySelector('#' + id); }
+    q('ui-reset').insertAdjacentHTML('beforebegin','<button id="ui-minus" class="sim-btn">Экран −1 см</button><button id="ui-plus" class="sim-btn">Экран +1 см</button>');
+    q('ui-minus').onclick=()=>{S.screenPos=clamp(S.screenPos-.01,S.lensPos+.02,.98);sync();};
+    q('ui-plus').onclick=()=>{S.screenPos=clamp(S.screenPos+.01,S.lensPos+.02,.98);sync();};
     q('ui-reset').addEventListener('click', function () { S.reset(); });
     S.updatePanel = function () {
       var d = S.data;
-      q('ro-status').textContent = d.virtual ? 'мнимое изображение' : (d.sharp ? 'изображение резкое' : 'нужно настроить резкость');
+      q('ro-status').textContent = !isFinite(d.gamma)?'Изображение в бесконечности':d.virtual ? 'мнимое изображение' : (d.sharp ? 'изображение резкое' : 'нужно настроить резкость');
       q('ro-status').style.color = d.virtual ? 'var(--accent-ink)' : 'var(--ink)';
       q('ro-d').textContent = S.distant ? '∞' : fmt(d.d, 2) + ' м';
       q('ro-f').textContent = fmt(d.f, 2) + ' м';
-      q('ro-g').textContent = S.distant ? '—' : fmt(Math.abs(d.gamma), 2);
-      q('ro-type').textContent = S.distant ? 'в фокусе' : (d.virtual ? 'мнимое, прямое' : (d.sharp ? 'действительное, перевёрнутое' : '—'));
+      q('ro-g').textContent = S.distant ? '—' : !isFinite(d.gamma)?'∞':fmt(Math.abs(d.gamma), 2);
+      q('ro-type').textContent = S.distant ? (d.sharp?'в фокусе':'размыто') : !isFinite(d.gamma)?'—':(d.virtual ? 'мнимое, прямое' : (d.sharp ? 'действительное, перевёрнутое' : '—'));
       panel.dataset.sharp = d.sharp ? '1' : '0';
       panel.dataset.f = d.f.toFixed(3);
       panel.dataset.d = S.distant ? 'inf' : d.d.toFixed(3);
     };
-    function frame() {
-      requestAnimationFrame(frame);
-      if (document.hidden) return;
+    Scene.run(view, function (dt) {
       sync();
       S.updatePanel();
       S.draw();
-    }
-    requestAnimationFrame(frame);
+      return false;
+    });
     return S;
   }
 
